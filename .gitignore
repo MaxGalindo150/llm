@@ -1,57 +1,8 @@
-# --- Sistema operativo / editores ---
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
-
-# --- Python ---
-__pycache__/
-*.py[cod]
-*.egg-info/
+data/
 .venv/
-venv/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-dist/
-build/
-
-# --- C / C++ ---
-*.o
-*.obj
-*.so
-*.a
-*.out
-*.exe
-
-# --- CUDA ---
-*.ptx
-*.cubin
-*.fatbin
-*.nvvp
-*.nsys-rep
-
-# --- CMake ---
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-CTestTestfile.cmake
-compile_commands.json
-
-# --- Datos y artefactos de entrenamiento (grandes, no van al repo) ---
-data/raw/
-data/processed/
-*.bin
-*.ckpt
-*.pt
-*.safetensors
-wandb/
-runs/
-logs/
-
-# --- Secretos ---
+__pycache__/
+.ipynb_checkpoints/
 .env
-.env.*
-*.pem
-*.key
+*.parquet
+*.bin
+target/

@@ -1,0 +1,19 @@
+[project]
+name = "llm"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+data = [
+    "datasets>=5.2.0",
+    "huggingface-hub>=2.7.0",
+    "pyarrow>=26.0.1",
+]
+notebooks = [
+    "jupyterlab>=4.7.0",
+    "tiktoken>=0.14.0",
+]
+tokenizer = [
+    "tokenizers>=0.22,<1.0",
+]

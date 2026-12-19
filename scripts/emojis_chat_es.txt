@@ -1,0 +1,27 @@
+# Emojis forced into the vocabulary as single tokens (each also with a leading space).
+# One or more emojis per line, separated by spaces. Lines starting with # are comments.
+# Variants with and without U+FE0F are generated automatically.
+
+# faces
+😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤕 🤢 🤮 🤧 😵 🤯 🥳 😎 🤓 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 💩 🤡 👻 🙈 🙉 🙊
+
+# hearts
+❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💞 💓 💗 💖 💘 💝 ♥️
+
+# gestures and people
+👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 👋 🤝 👏 🙌 👐 🙏 💪 👀 🤷 🤦 🙋 🙇 🤳 👶 👨 👩
+
+# symbols and celebration
+✨ ⭐ 🌟 💥 🔥 💯 ✅ ❌ ❗ ❓ ‼️ ⚠️ 🚨 💢 💫 💤 💦 💨 🎉 🎊 🎂 🎁 🎈 🏆 🥇 ⚽ 🎵 🎶 ✔️ ➡️ ⬅️ ⬆️ ⬇️ ▶️ 🔴 🟢 🔵
+
+# phone, money, delivery
+📱 💻 📷 📞 ☎️ ✉️ 📧 📍 🔔 💰 💵 💸 💳 🛒 📦 🚚 ⏰ 📅 📝 📌 🔗
+
+# food, drink, Mexico
+🌮 🌯 🍕 🍔 🍺 🍻 🥂 ☕ 🍰 🍫 🌶️ 🥑 🌽 🌵 🇲 🇽
+
+# nature
+🐶 🐱 🌹 🌸 🌞 🌙 ☀️ 🌈 ⚡ 🌊
+
+# nospace (no leading-space variant): skin tone modifiers and gender signs
+🏻 🏼 🏽 🏾 🏿 ♂️ ♀️
