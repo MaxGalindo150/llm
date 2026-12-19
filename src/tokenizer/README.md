@@ -1,39 +1,39 @@
-# Tokenizer v1
+# Tokenizador v1
 
-Byte-level BPE tokenizer for Spanish (Mexican Spanish first), with some English. Vocabulary: 49,152 tokens. Format: Hugging Face `tokenizers` JSON (`artifacts/tokenizer/v1/tokenizer.json`, trained with `tokenizers` 0.23.3).
+Tokenizador BPE a nivel de bytes para español (primero el de México), con algo de inglés. Vocabulario: 49,152 tokens. Formato: JSON de `tokenizers` de Hugging Face (`artifacts/tokenizer/v1/tokenizer.json`, entrenado con `tokenizers` 0.23.3).
 
-Status: prototype. Built and measured on a 4.94 GB corpus; see `docs/tokenizer_experiments.md` for every experiment and `docs/corpus_design.md` for how the corpus was made.
+Estado: prototipo. Construido y medido sobre un corpus de 4.94 GB; ver `docs/tokenizer_experiments.md` para cada experimento y `docs/corpus_design.md` para saber cómo se hizo el corpus.
 
-## Layout of the vocabulary
+## Estructura del vocabulario
 
-| ids | content |
+| ids | contenido |
 |---|---|
-| 0-5 | `<|endoftext|>`, `<|pad|>`, `<|system|>`, `<|user|>`, `<|assistant|>`, `<|end_turn|>` |
-| 6-31 | `<|reserved_0|>` to `<|reserved_25|>` |
-| 32-287 | the 256 bytes |
-| then | BPE merges learned from the corpus |
-| end | 1,319 forced tokens (every 1-3 digit group, 1,605 digit and emoji strings in total) and 8 padding tokens |
+| 0-5 | `<\|endoftext\|>`, `<\|pad\|>`, `<\|system\|>`, `<\|user\|>`, `<\|assistant\|>`, `<\|end_turn\|>` |
+| 6-31 | `<\|reserved_0\|>` a `<\|reserved_25\|>` |
+| 32-287 | los 256 bytes |
+| después | los merges de BPE aprendidos del corpus |
+| al final | 1,319 tokens forzados (todos los grupos de 1 a 3 dígitos; 1,605 cadenas de dígitos y emojis en total) y 8 tokens de relleno |
 
-## Design
+## Diseño
 
-- NFC normalization.
-- Pre-tokenization: letters with one optional leading space, digits in groups of up to 3 (left to right), every symbol or emoji as its own piece, punctuation runs, newlines and whitespace. No English contractions, and `¿` and `¡` never stick to the next word.
-- Every digit group from `0` to `999` is a single token, so a given group always tokenizes the same way. A number is split from the left (`1234567` is `123 456 7`).
-- 200 chat-oriented emojis (`src/tokenizer/emojis_chat_es.txt`) are single tokens, with and without a leading space.
-- The informal Mexican bucket of the corpus was counted 4 times when training (`--repeat informal:4`).
+- Normalización NFC.
+- Pre-tokenización: letras con un espacio inicial opcional, dígitos en grupos de hasta 3 (de izquierda a derecha), cada símbolo o emoji como pieza propia, secuencias de puntuación, saltos de línea y espacios. Sin contracciones del inglés, y `¿` y `¡` nunca se pegan a la palabra siguiente.
+- Cada grupo de dígitos de `0` a `999` es un solo token, de modo que un grupo siempre se tokeniza igual. Un número se parte desde la izquierda (`1234567` es `123 456 7`).
+- 200 emojis pensados para chat (`src/tokenizer/emojis_chat_es.txt`) son un solo token, con y sin espacio inicial.
+- El cubo informal mexicano del corpus se contó 4 veces al entrenar (`--repeat informal:4`).
 
-## Measured results (5,000-document evaluation set and a private chat)
+## Resultados medidos (conjunto de evaluación de 5,000 documentos y un chat privado)
 
 | | v1 | `o200k_base` |
 |---|---|---|
-| Web and news Spanish, tokens per word | 1.280 | 1.399 |
-| Informal chat, tokens per word | 1.417 | 1.394 |
-| Tokens per number | 2.46 | 2.46 |
-| Emoji (16 common), tokens each | 1.00 | 1.81 |
+| Español de web y prensa, tokens por palabra | 1.280 | 1.399 |
+| Chat informal, tokens por palabra | 1.417 | 1.394 |
+| Tokens por número | 2.46 | 2.46 |
+| Emoji (16 comunes), tokens por emoji | 1.00 | 1.81 |
 
-The evaluation set comes from the same sources as the training corpus, so the web figure is in-distribution. The private chat was used only to measure and to pick the up-weighting factor; its text was never used for training and is not in this repository.
+El conjunto de evaluación sale de las mismas fuentes que el corpus de entrenamiento, así que la cifra de web es dentro de la misma distribución. El chat privado se usó solo para medir y para elegir el factor de repetición; su texto nunca se usó para entrenar y no está en este repositorio.
 
-## Reproduce
+## Reproducir
 
 ```
 python src/data/build_tokenizer_corpus.py --total-gb 5 --informal-share 0.05 --out tokenizer_corpus
@@ -42,12 +42,12 @@ TRAIN_EXTRA="--repeat informal:4" EMOJI_FILE=src/tokenizer/emojis_chat_es.txt \
 python src/tokenizer/check_tokenizer.py artifacts/tokenizer/v1/tokenizer.json
 ```
 
-## Things to know
+## Lo que conviene saber
 
-- A special-token string written in the input text (for example `<|endoftext|>`) is encoded as the special token. Sanitize user input before encoding, for example by inserting a zero-width character after `<`.
-- Left-aligned digit groups are a first choice. Right-aligned groups cost the same in tokens and may be better for arithmetic; that needs a trained model to decide.
-- `tokenizers` 1.0 cannot train yet. This file loads in both 0.23 and 1.0.
+- Una cadena de token especial escrita en el texto de entrada (por ejemplo `<|endoftext|>`) se codifica como el token especial. Hay que limpiar la entrada del usuario antes de codificar, por ejemplo insertando un carácter de ancho cero después de `<`.
+- Los grupos de dígitos alineados a la izquierda son una primera elección. Los alineados a la derecha cuestan lo mismo en tokens y podrían ser mejores para aritmética; eso solo lo decide un modelo entrenado.
+- `tokenizers` 1.0 todavía no puede entrenar. Este archivo carga tanto en 0.23 como en 1.0.
 
-## Data attribution
+## Atribución de datos
 
-The vocabulary was learned from FineWeb-2 (`spa_Latn`, ODC-By 1.0), FineWeb2-HQ (ODC-By 1.0), LatamGPT-Corpus-1.0 (per-document licenses, see its dataset card) and FineWeb (English, ODC-By 1.0). See `DATA.md` for revisions and files.
+El vocabulario se aprendió de FineWeb-2 (`spa_Latn`, ODC-By 1.0), FineWeb2-HQ (ODC-By 1.0), LatamGPT-Corpus-1.0 (licencias por documento; ver su ficha) y FineWeb (inglés, ODC-By 1.0). Ver `DATA.md` para las revisiones y los archivos.
