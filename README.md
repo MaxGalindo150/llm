@@ -1,46 +1,46 @@
 # llm
 
-Open source LLM optimized for Spanish, Mexican Spanish in particular, with some English and no code. A first model of about 125M parameters validates the whole pipeline; a model of about 1B parameters comes later. Training code is meant to be written in C and CUDA, and the tokenizer implementation in Rust once the design is frozen.
+LLM de código abierto optimizado para español, en particular el de México, con algo de inglés y sin código fuente en los datos de entrenamiento. Un primer modelo de unos 125M de parámetros valida todo el pipeline; un modelo de unos 1B vendrá después. El código de entrenamiento se escribirá en C y CUDA, y la implementación del tokenizador en Rust cuando el diseño esté congelado.
 
-Status: early work. The data pipeline and the tokenizer (v1, 49,152 tokens) are done as a prototype. Next: PyTorch reference model and a throughput benchmark on a single RTX 4060.
+Estado: trabajo inicial. El pipeline de datos y el tokenizador (v1, 49,152 tokens) están terminados como prototipo. Siguiente: un modelo de referencia en PyTorch y un benchmark de rendimiento en una sola RTX 4060.
 
-Everything (code, tests, decisions and data provenance) is documented in this repository.
+Todo (código, pruebas, decisiones y procedencia de los datos) se documenta en este repositorio.
 
-## Layout
+## Estructura
 
 ```
 src/
-  data/        download, evaluation set, per-document features and the tokenizer corpus builder
-  tokenizer/   training, forced tokens, evaluation and checks, with its own README (design and results)
-artifacts/     small versioned artifacts (tokenizer/v1/tokenizer.json); large ones go to Hugging Face
-docs/          corpus_design.md (how the tokenizer corpus is built) and tokenizer_experiments.md (every measurement)
-experiments/   template for experiment logs: prediction first, result after
-notebooks/     exploration notebooks for the data, dialects, language and accents
-DATA.md        corpora, pinned revisions, files and licenses
+  data/        descarga, conjunto de evaluación, características por documento y constructor del corpus del tokenizador
+  tokenizer/   entrenamiento, tokens forzados, evaluación y comprobaciones, con su propio README (diseño y resultados)
+artifacts/     artefactos pequeños y versionados (tokenizer/v1/tokenizer.json); los grandes van a Hugging Face
+docs/          corpus_design.md (cómo se construye el corpus del tokenizador) y tokenizer_experiments.md (todas las mediciones)
+experiments/   plantilla para registrar experimentos: primero la predicción, después el resultado
+notebooks/     notebooks de exploración de los datos, los dialectos, el idioma y las tildes
+DATA.md        corpus, revisiones fijadas, archivos y licencias
 ```
 
-Model code (PyTorch reference, C, CUDA) and training code will live in `src/model/` and `src/training/` when they exist.
+El código del modelo (referencia en PyTorch, C, CUDA) y el de entrenamiento vivirán en `src/model/` y `src/training/` cuando existan.
 
-## Setup
+## Instalación
 
-The Python environment is managed with [uv](https://docs.astral.sh/uv/). Dependencies are split into groups so that training machines do not install what they do not need:
+El entorno de Python se administra con [uv](https://docs.astral.sh/uv/). Las dependencias están separadas en grupos para que las máquinas de entrenamiento no instalen lo que no necesitan:
 
 ```
 uv sync --group data --group tokenizer --group notebooks
 ```
 
-Data is never committed. Scripts read and write under `DATA_DIR` (default `~/data`). Downloading the corpora needs a Hugging Face login with access to LatamGPT-Corpus-1.0.
+Los datos nunca se suben al repositorio. Los scripts leen y escriben en `DATA_DIR` (por defecto `~/data`). Para descargar los corpus hace falta iniciar sesión en Hugging Face con acceso a LatamGPT-Corpus-1.0.
 
-## Tokenizer
+## Tokenizador
 
-Byte-level BPE, 49,152 tokens, groups of 3 digits, curated chat emojis, chat special tokens. See [src/tokenizer/README.md](src/tokenizer/README.md) and [docs/tokenizer_experiments.md](docs/tokenizer_experiments.md).
+BPE a nivel de bytes, 49,152 tokens, grupos de 3 dígitos, emojis de chat curados y tokens especiales de chat. Ver [src/tokenizer/README.md](src/tokenizer/README.md) y [docs/tokenizer_experiments.md](docs/tokenizer_experiments.md).
 
 ```
 python src/tokenizer/check_tokenizer.py artifacts/tokenizer/v1/tokenizer.json
 ```
 
-## License
+## Licencia
 
-Apache 2.0 for the code. Data and model weights have their own terms; see [DATA.md](DATA.md).
+Apache 2.0 para el código. Los datos y los pesos del modelo tienen sus propios términos; ver [DATA.md](DATA.md).
 
-An earlier scaffold of this repository (EigenCore Mini Lab, a 4.6M-parameter model plan) is preserved in the branch `archive/eigencore-mini-lab`.
+Un andamiaje anterior de este repositorio (EigenCore Mini Lab, un plan de modelo de 4.6M de parámetros) se conserva en la rama `archive/eigencore-mini-lab`.
