@@ -1,7 +1,7 @@
 """Evaluate trained tokenizers (and tiktoken baselines) on the evaluation set.
 
 Usage:
-    python scripts/eval_tokenizer.py d1_32k d3l_32k d3r_32k --baselines
+    python src/tokenizer/eval_tokenizer.py d1_32k d3l_32k d3r_32k --baselines
 """
 
 import argparse

@@ -9,12 +9,17 @@ Everything (code, tests, decisions and data provenance) is documented in this re
 ## Layout
 
 ```
-tokenizer/    tokenizer v1 (tokenizer.json) with its README and results
-scripts/      data and tokenizer pipeline: download, features, corpus builder, training, evaluation, checks
-docs/         corpus_design.md (how the tokenizer corpus is built) and tokenizer_experiments.md (every measurement)
-notebooks/    exploration notebooks for the data, dialects, language and accents
-DATA.md       corpora, pinned revisions, files and licenses
+src/
+  data/        download, evaluation set, per-document features and the tokenizer corpus builder
+  tokenizer/   training, forced tokens, evaluation and checks, with its own README (design and results)
+artifacts/     small versioned artifacts (tokenizer/v1/tokenizer.json); large ones go to Hugging Face
+docs/          corpus_design.md (how the tokenizer corpus is built) and tokenizer_experiments.md (every measurement)
+experiments/   template for experiment logs: prediction first, result after
+notebooks/     exploration notebooks for the data, dialects, language and accents
+DATA.md        corpora, pinned revisions, files and licenses
 ```
+
+Model code (PyTorch reference, C, CUDA) and training code will live in `src/model/` and `src/training/` when they exist.
 
 ## Setup
 
@@ -28,10 +33,10 @@ Data is never committed. Scripts read and write under `DATA_DIR` (default `~/dat
 
 ## Tokenizer
 
-Byte-level BPE, 49,152 tokens, groups of 3 digits, curated chat emojis, chat special tokens. See [tokenizer/README.md](tokenizer/README.md) and [docs/tokenizer_experiments.md](docs/tokenizer_experiments.md).
+Byte-level BPE, 49,152 tokens, groups of 3 digits, curated chat emojis, chat special tokens. See [src/tokenizer/README.md](src/tokenizer/README.md) and [docs/tokenizer_experiments.md](docs/tokenizer_experiments.md).
 
 ```
-python scripts/check_tokenizer.py tokenizer/v1/tokenizer.json
+python src/tokenizer/check_tokenizer.py artifacts/tokenizer/v1/tokenizer.json
 ```
 
 ## License

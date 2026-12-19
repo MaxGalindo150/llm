@@ -3,8 +3,8 @@
 No text is stored. Output: `<out>/<corpus>__<shard>.parquet`. Stage 2 (sampling) is a query over these tables.
 
 Usage:
-    python scripts/compute_features.py                 # every row group
-    python scripts/compute_features.py --stride 8 --out features_sample   # every 8th row group, for quick estimates
+    python src/data/compute_features.py                 # every row group
+    python src/data/compute_features.py --stride 8 --out features_sample   # every 8th row group, for quick estimates
 """
 
 import argparse

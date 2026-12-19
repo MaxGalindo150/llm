@@ -7,9 +7,9 @@ Steps
      mostly in another language, cap the length, and write one parquet per bucket and shard.
 
 Usage:
-    python scripts/build_tokenizer_corpus.py --total-gb 1 --out tokenizer_corpus_proto
-    python scripts/build_tokenizer_corpus.py --total-gb 5 --out tokenizer_corpus
-    python scripts/build_tokenizer_corpus.py --total-gb 5 --dry-run     # selection only
+    python src/data/build_tokenizer_corpus.py --total-gb 1 --out tokenizer_corpus_proto
+    python src/data/build_tokenizer_corpus.py --total-gb 5 --out tokenizer_corpus
+    python src/data/build_tokenizer_corpus.py --total-gb 5 --dry-run     # selection only
 """
 
 import argparse
@@ -53,7 +53,7 @@ SOURCE_PATHS = {
 }
 ENGLISH_PATH = DATA_DIR / "fineweb/sample/10BT/000_00000.parquet"
 
-# ---- text helpers (same logic as scripts/compute_features.py) ----
+# ---- text helpers (same logic as src/data/compute_features.py) ----
 ESCAPE = re.compile(r"\\u[0-9a-fA-F]{4}")
 ANY_ENCODING = re.compile(r"\\u[0-9a-fA-F]{4}|Ã|Â[¿¡«»]|â€|√|¬[ø°]")
 

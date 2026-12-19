@@ -58,7 +58,7 @@ Measured on 5,000-document samples. Documents with 20% or more of their windows 
 
 ## Duplicates (exact hash of normalized text)
 
-Measured with `scripts/compute_hashes.py` over the 11 downloaded shards (13.5M FineWeb-2, 0.34M HQ and 5.8M LatamGPT documents).
+Measured with `src/data/compute_hashes.py` over the 11 downloaded shards (13.5M FineWeb-2, 0.34M HQ and 5.8M LatamGPT documents).
 
 | | Result |
 |---|---|
