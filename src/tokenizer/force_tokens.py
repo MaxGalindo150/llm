@@ -6,8 +6,8 @@ appends the missing merges at the lowest priority, so existing encodings are unc
 vocabulary with reserved special tokens up to the target size.
 
 Usage:
-    python scripts/force_tokens.py --src d3l_31k --out d3l_32k_forced --digits d3l --emojis 200 --target-vocab 32768
-    python scripts/force_tokens.py ... --dry-run     # only report how many tokens would be added
+    python src/tokenizer/force_tokens.py --src d3l_31k --out d3l_32k_forced --digits d3l --emojis 200 --target-vocab 32768
+    python src/tokenizer/force_tokens.py ... --dry-run     # only report how many tokens would be added
 """
 
 import argparse

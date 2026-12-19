@@ -1,8 +1,8 @@
 """Measure tokenizers on a private WhatsApp chat export. Prints aggregates only, never text.
 
 Usage:
-    python scripts/eval_private_chat.py d3l_32k d3l_48k --baselines
-    python scripts/eval_private_chat.py d3l_32k --chat ~/data/private_eval/chat.txt
+    python src/tokenizer/eval_private_chat.py d3l_32k d3l_48k --baselines
+    python src/tokenizer/eval_private_chat.py d3l_32k --chat ~/data/private_eval/chat.txt
 
 The chat file must stay outside the repository (default: $DATA_DIR/private_eval/chat.txt).
 Supported formats: iOS `[12/03/21, 10:15:23] Name: text` and Android `12/03/21, 10:15 - Name: text`.

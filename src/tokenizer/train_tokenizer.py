@@ -1,7 +1,7 @@
 """Train a byte-level BPE tokenizer on the tokenizer corpus.
 
 Usage:
-    python scripts/train_tokenizer.py --digits d3l --vocab-size 32768 --name d3l_32k
+    python src/tokenizer/train_tokenizer.py --digits d3l --vocab-size 32768 --name d3l_32k
 Digit policies (the only difference between experiments):
     d1   one digit per pre-token
     d3l  groups of up to 3 digits, split left to right (GPT-4 style)

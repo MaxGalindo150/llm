@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Train a byte-level BPE tokenizer with forced digit groups and emojis, sized to exactly V tokens.
-# Usage: [TRAIN_EXTRA='--repeat informal:4'] scripts/train_forced_tokenizer.sh <vocab_size> <name> <digits: d1|d3l|d3r> <corpus_dir_name>
+# Usage: [TRAIN_EXTRA='--repeat informal:4'] src/tokenizer/train_forced_tokenizer.sh <vocab_size> <name> <digits: d1|d3l|d3r> <corpus_dir_name>
 set -euo pipefail
 
 V="$1"
@@ -10,12 +10,12 @@ CORPUS="$4"
 RESERVE=1400
 
 train_base() {
-  uv run --group tokenizer python scripts/train_tokenizer.py --digits "$DIGITS" --vocab-size "$1" \
+  uv run --group tokenizer python src/tokenizer/train_tokenizer.py --digits "$DIGITS" --vocab-size "$1" \
     --corpus "$CORPUS" --emoji-isolated --name "${NAME}_base" ${TRAIN_EXTRA:-} > /dev/null
 }
 
 force() {
-  uv run --group tokenizer --group data python scripts/force_tokens.py --src "${NAME}_base" --out "$NAME" \
+  uv run --group tokenizer --group data python src/tokenizer/force_tokens.py --src "${NAME}_base" --out "$NAME" \
     --digits "$DIGITS" --emojis 200 --target-vocab "$V" --corpus "$CORPUS" ${EMOJI_FILE:+--emoji-file "$EMOJI_FILE"} "$@"
 }
 
