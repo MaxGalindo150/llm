@@ -1,46 +1,46 @@
-# Tokenizer experiments
+# Experimentos del tokenizador
 
-Status: first round on the 1 GB prototype corpus. All numbers come from `src/tokenizer/eval_tokenizer.py` and `src/tokenizer/eval_private_chat.py`.
+Estado: las rondas de experimentos 1 a 8 están terminadas y dieron el tokenizador v1. Los números salen de `src/tokenizer/eval_tokenizer.py` y `src/tokenizer/eval_private_chat.py`.
 
-## Setup
+## Montaje
 
-- Library: Hugging Face `tokenizers` pinned to `>=0.22,<1.0` (resolved to 0.23.3). Version 1.0.0 does not ship a training API yet.
-- Model: byte-level BPE, NFC normalizer, special tokens first (6 named plus 26 reserved ids, 32 in total).
-- Training corpus: `tokenizer_corpus_proto`, 1.017 GB, 280,751 documents (Mexico 36%, general 46%, Spain 7%, voseo 2%, English 8%). See `docs/corpus_design.md`.
-- Pre-tokenization pattern (the part specific to Spanish):
+- Biblioteca: `tokenizers` de Hugging Face fijada en `>=0.22,<1.0` (resuelta a 0.23.3). La versión 1.0.0 todavía no incluye una API de entrenamiento.
+- Modelo: BPE a nivel de bytes, normalizador NFC, tokens especiales primero (6 con nombre más 26 ids reservados, 32 en total).
+- Corpus de entrenamiento de los experimentos 1 a 5: `tokenizer_corpus_proto`, 1.017 GB, 280,751 documentos (México 36%, general 46%, España 7%, voseo 2%, inglés 8%). Ver `docs/corpus_design.md`.
+- Patrón de pre-tokenización (la parte específica del español):
 
   ```
-  ` ?\p{L}+` | <digits> | ` ?[^\s\p{L}\p{N}]+[\r\n]*` | `\s*[\r\n]+` | `\s+(?!\S)` | `\s+`
+  ` ?\p{L}+` | <dígitos> | ` ?[^\s\p{L}\p{N}]+[\r\n]*` | `\s*[\r\n]+` | `\s+(?!\S)` | `\s+`
   ```
 
-  No English contractions, no punctuation glued to the next word (`¿` stays separate), and one optional space attached to words.
-- Training takes about 28 seconds per tokenizer.
-- Evaluation set: 5,000 documents (`$DATA_DIR/eval/eval.parquet`), disjoint from the training shards but drawn from the same sources, so it is **in-distribution**. Metrics are tokens per whitespace-separated word and bytes per token. Every compared tokenizer sees the same text.
+  Sin contracciones del inglés, sin puntuación pegada a la palabra siguiente (`¿` queda aparte) y con un espacio opcional pegado a las palabras.
+- Entrenar cada tokenizador toma unos 28 segundos.
+- Conjunto de evaluación: 5,000 documentos (`$DATA_DIR/eval/eval.parquet`), separado de los archivos de entrenamiento pero tomado de las mismas fuentes, así que es **de la misma distribución**. Las métricas son tokens por palabra (separada por espacios) y bytes por token. Todos los tokenizadores comparados ven el mismo texto.
 
-Reproduce:
+Reproducir:
 
 ```
 python src/tokenizer/train_tokenizer.py --digits d3l --vocab-size 32768 --name d3l_32k
 python src/tokenizer/eval_tokenizer.py d3l_32k --baselines
 ```
 
-## Experiment 1: how to split digits (vocabulary 32,768)
+## Experimento 1: cómo partir los dígitos (vocabulario de 32,768)
 
-| Policy | tokens / word | bytes / token | tokens / number | digit-only share of vocab |
+| Política | tokens / palabra | bytes / token | tokens / número | proporción del vocabulario que son solo dígitos |
 |---|---|---|---|---|
-| `d1` one digit per token | 1.344 | 4.66 | 4.56 | 0.03% |
-| `d3l` groups of 3, left to right | 1.326 | 4.73 | 2.95 | 0.74% |
-| `d3r` groups of 3, aligned right | 1.326 | 4.73 | 3.01 | 0.87% |
+| `d1` un dígito por token | 1.344 | 4.66 | 4.56 | 0.03% |
+| `d3l` grupos de 3, de izquierda a derecha | 1.326 | 4.73 | 2.95 | 0.74% |
+| `d3r` grupos de 3, alineados a la derecha | 1.326 | 4.73 | 3.01 | 0.87% |
 | `o200k_base` | 1.399 | 4.48 | 2.46 | |
 | `cl100k_base` | 1.650 | 3.80 | 2.46 | |
 
-- Round trip (`decode(encode(x)) == x` after NFC) fails on 0 of 5,000 documents.
-- `d3l` and `d3r` cost the same. Their difference would be in how a model learns to copy and add numbers, which a tokenizer metric cannot show.
-- With 32,768 tokens many 3-digit groups are missing from the vocabulary (only about 240 of the 1,110 possible digit tokens exist), so `5678` becomes `56 7 8` instead of `567 8`. Forcing all 1-3 digit groups into the vocabulary is the next step.
+- La ida y vuelta (`decode(encode(x)) == x` tras NFC) falla en 0 de 5,000 documentos.
+- `d3l` y `d3r` cuestan lo mismo. Su diferencia estaría en cómo un modelo aprende a copiar y sumar números, algo que una métrica del tokenizador no puede mostrar.
+- Con 32,768 tokens faltan muchos grupos de 3 dígitos en el vocabulario (solo existen unos 240 de los 1,110 tokens de dígitos posibles), así que `5678` se convierte en `56 7 8` en lugar de `567 8`. Forzar todos los grupos de 1 a 3 dígitos en el vocabulario es el siguiente paso.
 
-## Experiment 2: vocabulary size (`d3l`)
+## Experimento 2: tamaño del vocabulario (`d3l`)
 
-| Vocabulary | tokens / word | bytes / token | embeddings share of a 125M model (d=768, tied) |
+| Vocabulario | tokens / palabra | bytes / token | proporción de embeddings en un modelo de 125M (d=768, atados) |
 |---|---|---|---|
 | 16,384 | 1.436 | 4.36 | ~10% |
 | 24,576 | 1.366 | 4.59 | ~15% |
@@ -49,115 +49,128 @@ python src/tokenizer/eval_tokenizer.py d3l_32k --baselines
 | 49,152 | 1.280 | 4.90 | ~30% |
 | 65,536 | 1.254 | 5.00 | ~40% |
 
-Returns diminish: each extra 8k tokens saves 3% of tokens at first and about 1.5% around 48k, and costs about 5% of the parameters of a 125M model. These numbers will move with the larger final corpus.
+Los rendimientos decrecen: cada 8k tokens más ahorran al principio un 3% de tokens y cerca de 1.5% alrededor de 48k, y cuestan cerca del 5% de los parámetros de un modelo de 125M. Estos números cambiarán con el corpus final, que es más grande.
 
-Per source at 32,768 (`d3l`): Mexican LatamGPT 1.321, Mexican FineWeb-2 1.315, other domains 1.356, against `o200k_base` 1.409, 1.381 and 1.395.
+Por fuente con 32,768 (`d3l`): LatamGPT mexicano 1.321, FineWeb-2 mexicano 1.315, otros dominios 1.356, contra `o200k_base` 1.409, 1.381 y 1.395.
 
-## Experiment 3: informal Mexican chat (private)
+## Experimento 3: chat informal mexicano (privado)
 
-A private WhatsApp export of two people who agreed to its use for measurement only: 27,837 messages, 129,662 words, median 16 characters per message. The text is never committed, never used for training, and the script prints aggregates only.
+Un export privado de WhatsApp de dos personas que aceptaron que se use solo para medir: 27,837 mensajes, 129,662 palabras y una mediana de 16 caracteres por mensaje. El texto nunca se sube al repositorio, nunca se usa para entrenar y el script imprime solo agregados.
 
-| Tokenizer | tokens / word | 95% interval | bytes / token | share of distinct words costing 4+ tokens |
+| Tokenizador | tokens / palabra | intervalo 95% | bytes / token | proporción de palabras distintas que cuestan 4 o más tokens |
 |---|---|---|---|---|
-| ours 16k | 1.597 | 1.540 to 1.671 | 3.08 | 8.9% |
-| ours 24k | 1.542 | 1.486 to 1.611 | 3.20 | 7.0% |
-| ours 32k | 1.501 | 1.447 to 1.568 | 3.28 | 6.1% |
-| ours 48k | 1.440 | 1.390 to 1.501 | 3.42 | 4.9% |
-| ours 64k | 1.394 | 1.348 to 1.449 | 3.53 | 4.1% |
-| `o200k_base` | 1.394 | 1.371 to 1.422 | 3.53 | 3.4% |
-| `cl100k_base` | 1.541 | 1.518 to 1.567 | 3.20 | 6.8% |
+| nuestro 16k | 1.597 | 1.540 a 1.671 | 3.08 | 8.9% |
+| nuestro 24k | 1.542 | 1.486 a 1.611 | 3.20 | 7.0% |
+| nuestro 32k | 1.501 | 1.447 a 1.568 | 3.28 | 6.1% |
+| nuestro 48k | 1.440 | 1.390 a 1.501 | 3.42 | 4.9% |
+| nuestro 64k | 1.394 | 1.348 a 1.449 | 3.53 | 4.1% |
+| `o200k_base` | 1.394 | 1.371 a 1.422 | 3.53 | 3.4% |
+| `cl100k_base` | 1.541 | 1.518 a 1.567 | 3.20 | 6.8% |
 
-The advantage over `o200k_base` on web text (about 5% fewer tokens) reverses on informal chat (about 8% more tokens at 32k). The corpus has almost no conversational text, so the gap is a data gap. It is a single chat, so it does not represent all informal Mexican Spanish. Emojis were not measured separately.
+La ventaja sobre `o200k_base` en texto web (cerca de 5% menos tokens) se invierte en el chat informal (cerca de 8% más tokens con 32k). El corpus casi no tiene texto conversacional, así que la brecha es de datos. Es un solo chat, así que no representa todo el español informal mexicano. Los emojis no se midieron por separado.
 
-Spot check of Mexican slang (cost in tokens of ` word`, ours 32k): `ahorita`, `platicar`, `neta` take 1 token (3, 3 and 2 with `o200k_base`); `wey`, `chido`, `órale`, `chamba`, `cuate` take 2; `no manches` and `chingón` take 3. `wey` appears only 64 times in 914 MB of text.
+Revisión de jerga mexicana (costo en tokens de ` palabra`, nuestro 32k): `ahorita`, `platicar` y `neta` toman 1 token (3, 3 y 2 con `o200k_base`); `wey`, `chido`, `órale`, `chamba` y `cuate` toman 2; `no manches` y `chingón` toman 3. `wey` aparece solo 64 veces en 914 MB de texto.
 
-## Experiment 4: adding informal Mexican text to the corpus
+## Experimento 4: sumar texto informal mexicano al corpus
 
-Informal candidates were found with a second pass over the shards (`src/data/compute_informal_features.py`, hostname plus counts of slang, laughter, chat abbreviations, emojis and letter elongation) and then re-scored on the text with a stricter slang list (`src/data/build_tokenizer_corpus.py --informal-share`). A document enters the `informal` bucket if it passes the candidate rule, has Mexican identity (`.mx` domain, country label Mexico, or 3 or more Mexican markers) and is not already voseo or Spain.
+Los candidatos informales se encontraron con una segunda pasada por los archivos (`src/data/compute_informal_features.py`, hostname más conteos de jerga, risas, abreviaturas de chat, emojis y letras alargadas) y luego se volvieron a puntuar sobre el texto con una lista de jerga más estricta (`src/data/build_tokenizer_corpus.py --informal-share`). Un documento entra al cubo `informal` si cumple la regla de candidato, tiene identidad mexicana (dominio `.mx`, etiqueta de país México o 3 o más marcadores mexicanos) y no es ya voseo ni España.
 
-Findings about the candidates:
+Hallazgos sobre los candidatos:
 
-- Only 0.17 GB of usable text qualifies (about 19,000 documents) out of 13.1 M documents. The loose first-pass slang list is noisy (`fresa`, `morro`, `neta` as in "utilidad neta" and similar words match ordinary text), so the bucket is re-scored on text and about 37% of candidates are dropped.
-- Without the Mexican-identity requirement, most informal documents come from Spain and Argentina (bandaancha.eu, elkonsultorio.es, taringa.net, forosperu.net), not from Mexico.
-- Reading 14 candidates by hand: about 5 were truly informal (personal blogs, gaming comments with laughter, emoji-heavy posts); the rest were columns, news or technical text.
+- Solo 0.17 GB de texto utilizable califican (unos 19,000 documentos) de 13.1 M de documentos. La lista de jerga de la primera pasada es ruidosa (`fresa`, `morro`, `neta` como en "utilidad neta" y palabras parecidas coinciden con texto normal), así que el cubo se vuelve a puntuar sobre el texto y se descarta cerca del 37% de los candidatos.
+- Sin el requisito de identidad mexicana, la mayoría de los documentos informales viene de España y Argentina (bandaancha.eu, elkonsultorio.es, taringa.net, forosperu.net) y no de México.
+- Al leer 14 candidatos a mano: unos 5 eran de verdad informales (blogs personales, comentarios de videojuegos con risas, publicaciones con muchos emojis); el resto eran columnas, noticias o texto técnico.
 
-Training on the 1 GB prototype with an informal share (`d3l`, 32,768 tokens):
+Entrenamiento con el prototipo de 1 GB y una proporción informal (`d3l`, 32,768 tokens):
 
-| Corpus | informal bytes | web evaluation tokens / word | private chat tokens / word |
+| Corpus | bytes informales | evaluación web: tokens / palabra | chat privado: tokens / palabra |
 |---|---|---|---|
-| no informal bucket | 0% | 1.3260 | 1.501 |
+| sin cubo informal | 0% | 1.3260 | 1.501 |
 | informal 05 | 6.6% | 1.3246 | 1.488 |
 | informal 10 | 11.5% | 1.3241 | 1.474 |
 | `o200k_base` | | 1.3993 | 1.394 |
 
-- The informal bucket does not hurt the web evaluation and lowers the chat cost by about 1.8% at 11.5% informal text. The gain is small and the bootstrap intervals overlap (a paired interval was not computed).
-- The remaining gap to `o200k_base` on chat (about 6%) is not closed by this data. At 64,000 tokens the chat cost matches `o200k_base`, so vocabulary size matters more than this amount of informal text.
-- The actual share ended above the requested one because informal documents are long.
+- El cubo informal no perjudica la evaluación web y baja el costo en el chat cerca de 1.8% con 11.5% de texto informal. La ganancia es pequeña y los intervalos de bootstrap se solapan (no se calculó un intervalo pareado).
+- La brecha que queda con `o200k_base` en el chat (cerca de 6%) no se cierra con estos datos. Con 64,000 tokens el costo en el chat iguala a `o200k_base`, así que el tamaño del vocabulario pesa más que esta cantidad de texto informal.
+- La proporción real terminó por encima de la pedida porque los documentos informales son largos.
 
-Emoji cost (tokens for ` <emoji>`, average over 16 common emojis): ours 32k 2.69, ours 32k with informal text 2.50, ours 64k 2.38, `o200k_base` 1.81. Emojis are frequent in chat, so they explain part of the chat gap. As with digits, forcing the most common emojis into the vocabulary is a cheap fix (about 150 to 200 tokens).
+Costo de los emojis (tokens de ` <emoji>`, promedio de 16 emojis comunes): nuestro 32k 2.69, nuestro 32k con texto informal 2.50, nuestro 64k 2.38, `o200k_base` 1.81. Los emojis son frecuentes en el chat, así que explican parte de la brecha. Igual que con los dígitos, forzar los emojis más comunes en el vocabulario es una solución barata (unos 150 a 200 tokens).
 
-## Experiment 5: forcing digit groups and emojis into the vocabulary
+## Experimento 5: forzar grupos de dígitos y emojis en el vocabulario
 
-`src/tokenizer/force_tokens.py` appends merges at the lowest priority so that every 1-3 digit string (1,110) and the 200 most frequent symbols and emojis of the corpus (each with and without a leading space) become single tokens. Existing encodings are unchanged. The base tokenizer is trained with `--emoji-isolated` (every symbol is its own pre-token, so merges cannot cross emoji boundaries) at 31,400 tokens; 1,344 tokens are added and 24 reserved tokens pad the vocabulary to exactly 32,768. All 1,510 targets encode to a single token.
+`src/tokenizer/force_tokens.py` agrega merges con la prioridad más baja para que cada cadena de 1 a 3 dígitos (1,110) y los 200 símbolos y emojis más frecuentes del corpus (cada uno con y sin espacio inicial) sean un solo token. Las codificaciones existentes no cambian. El tokenizador base se entrena con `--emoji-isolated` (cada símbolo es su propia pieza de pre-tokenización, así que los merges no cruzan los límites de un emoji) con 31,400 tokens; se agregan 1,344 tokens y 24 tokens reservados completan el vocabulario hasta 32,768 exactos. Los 1,510 objetivos se codifican como un solo token.
 
-Corpus: prototype with 11.5% informal text. Vocabulary 32,768, `d3l`.
+Corpus: prototipo con 11.5% de texto informal. Vocabulario de 32,768, `d3l`.
 
-| | web tokens / word | tokens / number | emoji cost (16 common emojis) | chat tokens / word |
+| | web: tokens / palabra | tokens / número | costo de emojis (16 comunes) | chat: tokens / palabra |
 |---|---|---|---|---|
-| not forced | 1.3241 | 2.98 | 2.50 | 1.474 |
-| forced digits and emojis | 1.3285 | 2.46 | 1.12 | 1.464 |
+| sin forzar | 1.3241 | 2.98 | 2.50 | 1.474 |
+| dígitos y emojis forzados | 1.3285 | 2.46 | 1.12 | 1.464 |
 | `o200k_base` | 1.3993 | 2.46 | 1.81 | 1.394 |
 
-- Numbers now cost exactly what they cost in `o200k_base`, and a given digit group always tokenizes the same way. Emojis cost 1.12 tokens on average, below `o200k_base`.
-- The price is 0.3% more tokens on ordinary text, because 1,344 slots no longer go to words.
-- The isolation of emojis alone changes nothing: the prototype corpus has too few emojis for BPE to learn any emoji merge, so the vocabularies are identical.
-- The private chat barely improves (1.474 to 1.464) because only 0.4% of its messages contain an emoji. Its remaining gap to `o200k_base` is therefore not about emojis or numbers.
-- The emoji list is taken from frequencies in web text, so it includes decorative symbols (check marks, bullets, arrows) next to faces and hearts. A curated list closer to chat usage would be better.
+- Los números ahora cuestan exactamente lo mismo que en `o200k_base`, y un grupo de dígitos siempre se tokeniza igual. Los emojis cuestan 1.12 tokens en promedio, por debajo de `o200k_base`.
+- El precio es 0.3% más tokens en texto normal, porque 1,344 espacios ya no van a palabras.
+- Aislar los emojis solo no cambia nada: el corpus prototipo tiene muy pocos emojis para que BPE aprenda algún merge de emoji, así que los vocabularios son idénticos.
+- El chat privado casi no mejora (de 1.474 a 1.464) porque solo el 0.4% de sus mensajes contiene un emoji. Su brecha restante con `o200k_base` no se debe entonces a emojis ni a números.
+- La lista de emojis salió de frecuencias en texto web, así que incluye símbolos decorativos (palomitas, viñetas, flechas) junto a caritas y corazones. Una lista curada más cercana al uso en chat sería mejor.
 
-## Experiment 6: candidates trained on the 5 GB corpus
+## Experimento 6: candidatos entrenados con el corpus de 5 GB
 
-Corpus `tokenizer_corpus`: 4.94 GB, 1.29 M documents (Mexico 37.1%, general 42.5%, informal 2.4%, Spain 7.4%, voseo 2.1%, English 8.5%). The informal bucket is limited by availability: only 0.17 GB of candidates exist and 0.119 GB survive the text-level score. Built with `src/data/build_tokenizer_corpus.py --total-gb 5 --informal-share 0.05` in 214 seconds.
+Corpus `tokenizer_corpus`: 4.94 GB, 1.29 M de documentos (México 37.1%, general 42.5%, informal 2.4%, España 7.4%, voseo 2.1%, inglés 8.5%). El cubo informal está limitado por la disponibilidad: solo existen 0.17 GB de candidatos y 0.119 GB sobreviven al puntaje sobre el texto. Construido con `src/data/build_tokenizer_corpus.py --total-gb 5 --informal-share 0.05` en 214 segundos.
 
-Each size was trained twice, unforced (`u_*`) and with forced digit groups and emojis (`f_*`, `src/tokenizer/train_forced_tokenizer.sh`), all with `d3l` and isolated emojis. Training takes about 2 minutes each.
+Cada tamaño se entrenó dos veces, sin forzar (`u_*`) y con grupos de dígitos y emojis forzados (`f_*`, `src/tokenizer/train_forced_tokenizer.sh`), todos con `d3l` y emojis aislados. Cada entrenamiento toma unos 2 minutos.
 
-| Vocabulary | forced tokens added | web tokens / word (unforced / forced) | chat tokens / word (unforced / forced) | tokens / number (forced) | embeddings share of 125M (d=768) |
+| Vocabulario | tokens forzados agregados | web: tokens / palabra (sin forzar / forzado) | chat: tokens / palabra (sin forzar / forzado) | tokens / número (forzado) | proporción de embeddings en 125M (d=768) |
 |---|---|---|---|---|---|
 | 32,768 | 1,336 | 1.3251 / 1.3293 | 1.494 / 1.496 | 2.46 | ~20% |
 | 49,152 | 1,222 | 1.2793 / 1.2810 | 1.441 / 1.440 | 2.46 | ~30% |
 | 65,536 | 1,015 | 1.2530 / 1.2538 | 1.392 / 1.391 | 2.46 | ~40% |
-| `o200k_base` (reference) | | 1.3993 | 1.394 | 2.46 | |
+| `o200k_base` (referencia) | | 1.3993 | 1.394 | 2.46 | |
 
-- Forcing digits and emojis costs 0.3% at 32k, 0.13% at 48k and 0.06% at 65k, because fewer slots are needed as the vocabulary grows (more digit groups already exist). Emojis cost 1.12 tokens on average in all forced variants (2.62 unforced).
-- Chat: only the 64k tokenizer matches `o200k_base` (1.391 against 1.394). The 32k and 48k variants use about 7% and 3% more tokens.
-- The 5 GB corpus did not improve the chat over the 1 GB prototype with 11.5% informal text (1.474 at 32k, unforced). The chat cost follows the share of informal text, not the corpus size. Up-weighting the informal bucket in the tokenizer corpus is the cheapest next test.
-- Round trip: 0 failures in 5,000 documents for every variant.
+- Forzar dígitos y emojis cuesta 0.3% con 32k, 0.13% con 48k y 0.06% con 65k, porque hacen falta menos espacios a medida que crece el vocabulario (ya existen más grupos de dígitos). Los emojis cuestan 1.12 tokens en promedio en todas las variantes forzadas (2.62 sin forzar).
+- Chat: solo el tokenizador de 64k iguala a `o200k_base` (1.391 contra 1.394). Las variantes de 32k y 48k usan cerca de 7% y 3% más tokens.
+- El corpus de 5 GB no mejoró el chat respecto al prototipo de 1 GB con 11.5% de texto informal (1.474 con 32k, sin forzar). El costo en el chat sigue la proporción de texto informal y no el tamaño del corpus. Repetir el cubo informal en el corpus del tokenizador es la siguiente prueba más barata.
+- Ida y vuelta: 0 fallos en 5,000 documentos en todas las variantes.
 
-Pending choices: vocabulary size (32,768 if the tokenizer only serves a ~125M model; 49,152 or 65,536 if it will also serve a ~1B model, where embeddings weigh less), left or right digit alignment, and a curated emoji list.
+## Experimento 7: repetir el cubo informal (49,152 tokens, forzado)
 
-## Experiment 7: up-weighting the informal bucket (49,152 tokens, forced)
+Entrenar con `--repeat informal:N` cuenta cada documento informal N veces. Solo cambian las frecuencias de las palabras; el corpus sigue siendo el mismo.
 
-Training with `--repeat informal:N` counts each informal document N times. Only word frequencies change; the corpus stays the same.
-
-| Variant | effective informal weight | web tokens / word | chat tokens / word (95% interval) | distinct chat words costing 4+ tokens |
+| Variante | peso informal efectivo | web: tokens / palabra | chat: tokens / palabra (intervalo 95%) | palabras distintas del chat que cuestan 4 o más tokens |
 |---|---|---|---|---|
-| `f_48k` (no repeat) | 2.4% | 1.2810 | 1.440 (1.390 to 1.502) | 5.1% |
-| `f_48k_inf4` | about 9% | 1.2802 | 1.416 (1.369 to 1.473) | 4.8% |
-| `f_48k_inf8` | about 17% | 1.2796 | 1.407 (1.359 to 1.464) | 4.6% |
-| `o200k_base` | | 1.3993 | 1.394 (1.371 to 1.422) | 3.4% |
+| `f_48k` (sin repetir) | 2.4% | 1.2810 | 1.440 (1.390 a 1.502) | 5.1% |
+| `f_48k_inf4` | cerca de 9% | 1.2802 | 1.416 (1.369 a 1.473) | 4.8% |
+| `f_48k_inf8` | cerca de 17% | 1.2796 | 1.407 (1.359 a 1.464) | 4.6% |
+| `o200k_base` | | 1.3993 | 1.394 (1.371 a 1.422) | 3.4% |
 
-- The chat cost falls monotonically, from 3.3% above `o200k_base` to 0.9% above, and the web evaluation does not get worse (it improves by 0.1%).
-- Returns diminish: x4 gives most of the gain.
-- Caveats: the repetition factor was chosen among three values looking at the private chat, and the bucket has only about 12,000 distinct documents, so a high factor makes the vocabulary lean on a few sites. The web evaluation shows no damage so far.
+- El costo en el chat baja de forma continua, de 3.3% por encima de `o200k_base` a 0.9% por encima, y la evaluación web no empeora (mejora 0.1%).
+- Los rendimientos decrecen: ×4 da la mayor parte de la ganancia.
+- Cautelas: el factor de repetición se eligió entre tres valores mirando el chat privado, y el cubo tiene solo unos 12,000 documentos distintos, así que un factor alto hace que el vocabulario se apoye en pocos sitios. La evaluación web no muestra daño por ahora.
 
+## Experimento 8: lista de emojis curada y tokenizador v1
 
-## Conclusions so far
+El tokenizador v1 combina las decisiones anteriores: 49,152 tokens, dígitos en grupos de 3 desde la izquierda, repetición ×4 del cubo informal y una lista curada de emojis de chat (`src/tokenizer/emojis_chat_es.txt`: caritas, corazones, gestos, símbolos de celebración, teléfono, dinero, comida y naturaleza, con y sin espacio inicial) en lugar de la lista tomada de frecuencias web. Se forzaron 1,319 tokens nuevos (1,605 cadenas objetivo) y se agregaron 8 tokens de relleno.
 
-1. Digits: groups of 3 are 1.3% cheaper than single digits overall and about 35% cheaper on numbers. Left or right alignment is a tie on cost.
-2. Vocabulary: 32,768 is a reasonable size for a 125M model; 49,152 becomes attractive if the same tokenizer serves a model of 1B parameters, where embeddings weigh less.
-3. The tokenizer is tuned to web and news text. Informal conversation needs its own training data (forums, comments, reviews, later synthetic customer-service dialogue). Reddit is not an option: its terms forbid AI training without explicit written permission.
+| | web: tokens / palabra | chat: tokens / palabra | tokens / número | costo de emojis (16 comunes) |
+|---|---|---|---|---|
+| `f_48k_inf4` (emojis de frecuencias web) | 1.2802 | 1.416 | 2.46 | 1.12 |
+| **v1** (emojis curados) | 1.2803 | 1.417 | 2.46 | **1.00** |
+| `o200k_base` | 1.3993 | 1.394 | 2.46 | 1.81 |
 
-## Next
+- La lista curada no cambia las métricas de texto, pero deja a los 16 emojis comunes en exactamente 1 token cada uno.
+- El tokenizador pasa las comprobaciones de `src/tokenizer/check_tokenizer.py`: tamaño de vocabulario (múltiplo de 128), ids de tokens especiales, los 1,110 grupos de dígitos, todos los emojis curados, NFC e ida y vuelta en 2,009 textos.
+- Límites que se ven en ejemplos: `jajaja` cuesta 2 tokens, la bandera de México son 2 tokens (dos indicadores regionales) y un tono de piel cuesta 1 token extra tras el emoji.
 
-- Curate the forced emoji list for chat usage (the current one comes from web frequencies).
-- Choose the vocabulary size and the digit alignment, then export the final `tokenizer.json` into the repository with its test cases.
-- Look for more conversational text with a clean license (the informal bucket is limited to 0.17 GB).
+## Conclusiones
+
+1. Dígitos: los grupos de 3 son 1.3% más baratos que los dígitos sueltos en general y cerca de 35% más baratos en números. Alinear a la izquierda o a la derecha empata en costo.
+2. Vocabulario: se eligió 49,152, un punto medio que se acerca a `o200k_base` en el chat sin gastar el 40% de un modelo de 125M en embeddings, y que sirve también para un modelo de 1B, donde los embeddings pesan menos.
+3. El tokenizador está ajustado a texto web y de prensa. La conversación informal necesita sus propios datos de entrenamiento (foros, comentarios, reseñas y, más adelante, diálogos sintéticos de atención al cliente). Reddit no es una opción: sus términos prohíben entrenar IA sin permiso explícito por escrito.
+4. Para el chat, la proporción de texto informal en el entrenamiento importa más que el tamaño del corpus.
+
+## Siguiente
+
+- Decidir la alineación de los dígitos (izquierda o derecha); solo se resuelve con un modelo entrenado.
+- Buscar más texto conversacional con licencia limpia (el cubo informal está limitado a 0.17 GB).
+- Evaluar posibles tokens forzados de risas y jerga corta de chat (`jajaja`, `wey`).
+- Probar el tokenizador con el modelo de referencia cuando exista.
