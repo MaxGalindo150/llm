@@ -1,43 +1,45 @@
-# Tokenizer corpus design
+# Diseño del corpus del tokenizador
 
-Status: draft, decisions so far. Exploration notebooks: `notebooks/corpus_features.ipynb`, `notebooks/corpus_dialect.ipynb`.
+Estado: borrador con las decisiones tomadas hasta ahora. Notebooks de exploración: `notebooks/corpus_features.ipynb`, `notebooks/corpus_dialect.ipynb` y `notebooks/corpus_language.ipynb`.
 
-## Goal
+## Objetivo
 
-A sample of a few GB that looks like the pretraining data of the model, used to train the tokenizer. Mexican Spanish is the core, other Latin American Spanish is kept, Peninsular Spanish is reduced, and some English is included. No code.
+Una muestra de unos pocos GB que se parezca a los datos de preentrenamiento del modelo y que sirva para entrenar el tokenizador. El español de México es el núcleo, el resto del español latinoamericano se conserva, el español peninsular se reduce y se incluye algo de inglés. Sin código fuente.
 
-## Two stages
+## Dos etapas
 
-1. **Features.** One pass over every shard writes a light per-document table (no text): source, shard, document id, domain, country label, length, language score, accent ratio, encoding markers, dialect marker counts, text hash.
-2. **Sampling.** Filtering and sampling are queries over that table, so thresholds and mix can change without re-reading the shards. The same design is meant to scale to the pretraining corpus.
+1. **Características.** Una pasada por cada archivo escribe una tabla liviana por documento (sin texto): fuente, archivo, id del documento, dominio, etiqueta de país, largo, puntaje de idioma, proporción de tildes, marcadores de codificación, conteos de marcadores de dialecto y hash del texto.
+2. **Muestreo.** Filtrar y muestrear son consultas sobre esa tabla, así que los umbrales y la mezcla pueden cambiar sin volver a leer los archivos. El mismo diseño está pensado para escalar al corpus de preentrenamiento.
 
-Shard 0 of FineWeb-2 and LatamGPT is reserved for the evaluation set. Training data comes from other shards.
+El archivo 0 de FineWeb-2 y de LatamGPT está reservado para el conjunto de evaluación. Los datos de entrenamiento salen de otros archivos.
 
-## Filters decided
+## Filtros decididos
 
-| Filter | Decision |
+| Filtro | Decisión |
 |---|---|
-| Minimum length | 200 characters (1,000 for the accent ratio feature) |
-| Accent ratio | drop documents with fewer than 0.5% accented letters (median is about 2.2%) |
-| Encoding | repair literal `\uXXXX` escapes and clean mojibake (cp1252 / mac_roman / mac_latin2 re-decoding); drop documents that keep 3 or more markers afterwards |
-| Unicode | normalize to NFC |
-| Duplicates | exact hash of normalized text, within and across corpora |
-| Language | LatamGPT: `language == "spanish"` (the label is reliable: 99.9% of those documents are mostly Spanish by stopword windows). FineWeb-2 and FineWeb2-HQ: `language_score >= 0.98` (drops about 1.7%) and drop documents with 50% or more of their 40-word windows detected as another language (0.1-0.4%). Notebook: `notebooks/corpus_language.ipynb` |
+| Largo mínimo | 200 caracteres (1,000 para la característica de proporción de tildes) |
+| Proporción de tildes | descartar documentos con menos de 0.5% de letras acentuadas (la mediana es de ~2.2%) |
+| Codificación | reparar las secuencias literales `\uXXXX` y limpiar el mojibake (volviendo a decodificar como cp1252, mac_roman o mac_latin2); descartar los documentos que sigan con 3 o más marcadores |
+| Unicode | normalizar a NFC |
+| Duplicados | hash exacto del texto normalizado, dentro de cada corpus y entre corpus |
+| Idioma | LatamGPT: `language == "spanish"` (la etiqueta es confiable: el 99.9% de esos documentos está mayormente en español según ventanas de palabras vacías). FineWeb-2 y FineWeb2-HQ: `language_score >= 0.98` (descarta ~1.7%) y descartar los documentos con 50% o más de sus ventanas de 40 palabras detectadas como otro idioma (0.1-0.4%). Notebook: `notebooks/corpus_language.ipynb` |
+| Tope de largo | 20,000 bytes por documento |
 
-Lost-character mojibake (`Ã` or `√` followed by nothing) is not repaired: the missing byte can be `é` or `í`, so any rule is a guess.
+El mojibake con carácter perdido (`Ã` o `√` seguido de nada) no se repara: el byte que falta puede ser `é` o `í`, así que cualquier regla sería una conjetura.
 
-## Dialect buckets
+## Cubos de dialecto
 
-Documents are assigned to buckets by markers in the text, not by country. Country exclusion would discard formal Argentine or Uruguayan text, which has almost no voseo.
+Los documentos se asignan a cubos según marcadores en el texto, no según el país. Excluir por país descartaría texto formal argentino o uruguayo, que casi no tiene voseo.
 
-| Bucket | Rule (exploratory) |
+| Cubo | Regla |
 |---|---|
-| voseo | 3 or more voseo markers |
-| spain | 3 or more Peninsular markers, or `.es` domain |
-| mexico | 3 or more Mexican markers, or `.mx` domain, or LatamGPT country label Mexico (at most 2 labels) |
-| general | everything else |
+| voseo | 3 o más marcadores de voseo |
+| spain | 3 o más marcadores peninsulares, o dominio `.es` |
+| mexico | 3 o más marcadores mexicanos, o dominio `.mx`, o etiqueta de país México en LatamGPT (máximo 2 etiquetas) |
+| informal | candidato informal (risas, jerga, abreviaturas de chat, emojis) con identidad mexicana, que no sea voseo ni España; se vuelve a puntuar sobre el texto |
+| general | todo lo demás |
 
-Measured on 5,000-document samples of long documents:
+Medido en muestras de 5,000 documentos largos (antes de existir el cubo informal):
 
 | | voseo | spain | mexico | general |
 |---|---|---|---|---|
@@ -45,49 +47,53 @@ Measured on 5,000-document samples of long documents:
 | LatamGPT | 0.8% | 0.2% | 28.3% | 70.6% |
 | FineWeb2-HQ | 0.2% | 9.0% | 5.0% | 85.8% |
 
-Notes:
+Notas:
 
-- Voseo is rare (under 1% of documents), so down-weighting it is cheap.
-- The `mexico` bucket mixes dialect and topic: entity names (México, CDMX, IMSS, state names) fire on texts about Mexico written in neutral Spanish. Lexical markers (ahorita, chamba, chido, güey) are the strict dialect signal and are rarer.
-- Spain markers also catch religious and Vatican texts that use `vosotros`.
-- Recall of the voseo markers is not yet verified.
+- El voseo es raro (menos del 1% de los documentos), así que reducir su peso es barato.
+- El cubo `mexico` mezcla dialecto y tema: los nombres de entidades (México, CDMX, IMSS, nombres de estados) se activan con textos sobre México escritos en español neutro. Los marcadores léxicos (ahorita, chamba, chido, güey) son la señal estricta de dialecto y son más raros.
+- Los marcadores de España también atrapan textos religiosos y del Vaticano que usan `vosotros`.
+- La cobertura (recall) de los marcadores de voseo todavía no está verificada.
 
-## Language contamination
+## Contaminación por idioma
 
-Measured on 5,000-document samples. Documents with 20% or more of their windows in another language: FineWeb-2 1.5%, HQ 1.6%, LatamGPT 0.9%; with 50% or more: 0.4%, 0.2%, 0.08%. More than 85% of that is English (bilingual pages, quotes, reviews); Portuguese inside `spa_Latn` is about 0.1%. The stopword classifier cannot tell Spanish with English passages from truly bilingual pages, so only the 50% cut is used.
+Medido en muestras de 5,000 documentos. Documentos con 20% o más de sus ventanas en otro idioma: FineWeb-2 1.5%, HQ 1.6%, LatamGPT 0.9%; con 50% o más: 0.4%, 0.2%, 0.08%. Más del 85% de eso es inglés (páginas bilingües, citas, reseñas); el portugués dentro de `spa_Latn` es de cerca del 0.1%. El clasificador por palabras vacías no distingue el español con pasajes en inglés de las páginas realmente bilingües, así que solo se usa el corte del 50%.
 
-## Duplicates (exact hash of normalized text)
+## Duplicados (hash exacto del texto normalizado)
 
-Measured with `src/data/compute_hashes.py` over the 11 downloaded shards (13.5M FineWeb-2, 0.34M HQ and 5.8M LatamGPT documents).
+Medido con `src/data/compute_hashes.py` sobre los 11 archivos descargados (13.5M de documentos de FineWeb-2, 0.34M de HQ y 5.8M de LatamGPT).
 
-| | Result |
+| | Resultado |
 |---|---|
-| Inside FineWeb-2 (4 shards) | 10 duplicates (0.000%): already deduplicated |
-| Inside FineWeb2-HQ (3 shards) | 0 |
-| Inside LatamGPT (4 shards) | 24,123 duplicates (0.415%; 0.04% to 0.9% depending on the source) |
-| LatamGPT against FineWeb-2 / HQ | 0.02% / 0.00%: no overlap (chance would be about 2.7% if a source were derived from FineWeb-2) |
-| HQ against FineWeb-2 | HQ shard `N` is a subset of FineWeb-2 shard `N` (HQ `000_00000` matches FineWeb-2 `000_00000` in 114,448 of 115,787 documents) |
-| Training shards against the evaluation set | FineWeb-2: 0; LatamGPT: 31; HQ: 96 (all from HQ `000_00000`) |
+| Dentro de FineWeb-2 (4 archivos) | 10 duplicados (0.000%): ya viene deduplicado |
+| Dentro de FineWeb2-HQ (3 archivos) | 0 |
+| Dentro de LatamGPT (4 archivos) | 24,123 duplicados (0.415%; de 0.04% a 0.9% según la fuente) |
+| LatamGPT contra FineWeb-2 / HQ | 0.02% / 0.00%: sin solapamiento (por azar serían ~2.7% si una fuente derivara de FineWeb-2) |
+| HQ contra FineWeb-2 | el archivo `N` de HQ es un subconjunto del archivo `N` de FineWeb-2 (HQ `000_00000` coincide con FineWeb-2 `000_00000` en 114,448 de 115,787 documentos) |
+| Archivos de entrenamiento contra el conjunto de evaluación | FineWeb-2: 0; LatamGPT: 31; HQ: 96 (todos de HQ `000_00000`) |
 
-Consequences:
+Consecuencias:
 
-- Exact deduplication is needed inside LatamGPT only.
-- HQ `000_00000` must not be used for training, because it is a subset of the evaluation shard. HQ `000_00001` and `000_00002` are subsets of FineWeb-2 shards we have not downloaded; if those FineWeb-2 shards are ever added, HQ shard `N` and FineWeb-2 shard `N` must not be used together.
-- The sampling stage removes every document whose hash matches the evaluation set.
-- The earlier hypothesis that LatamGPT source `latamgpt_17` derives from FineWeb-2 is not supported by exact hashes. A different crawl with different extraction could still overlap; that would need near-duplicate detection.
+- Solo hace falta deduplicar de forma exacta dentro de LatamGPT.
+- HQ `000_00000` no debe usarse para entrenar, porque es un subconjunto del archivo de evaluación. HQ `000_00001` y `000_00002` son subconjuntos de archivos de FineWeb-2 que no hemos descargado; si alguna vez se agregan esos archivos de FineWeb-2, el archivo `N` de HQ y el archivo `N` de FineWeb-2 no deben usarse juntos.
+- La etapa de muestreo quita todo documento cuyo hash coincida con el conjunto de evaluación.
+- La hipótesis anterior de que la fuente `latamgpt_17` de LatamGPT deriva de FineWeb-2 no se sostiene con hashes exactos. Un crawl distinto con otra extracción aún podría solaparse; eso requeriría detección de casi duplicados.
 
-## Mix (hypothesis, to be tuned with the evaluation set)
+## Mezcla
 
-| Bucket | Share of bytes |
+Hipótesis inicial, ajustada con el conjunto de evaluación:
+
+| Cubo | Proporción de bytes |
 |---|---|
-| Mexico | ~35% |
-| Latin America general | ~45% |
-| Spain | ~7% |
+| México | ~35% |
+| Latinoamérica general | ~45% |
+| España | ~7% |
 | Voseo | ~2% |
-| English | ~8% |
+| Inglés | ~8% |
 
-## Open questions
+El corpus final se construyó con `--informal-share 0.05`. Como solo existen 0.17 GB de candidatos informales y el puntaje sobre el texto descarta cerca del 37%, el cubo informal quedó en 2.4%, tomado del cubo general. Composición del corpus de 4.94 GB: México 37.1%, general 42.5%, informal 2.4%, España 7.4%, voseo 2.1% e inglés 8.5%.
 
-- Recall of the voseo markers (read informal `.ar` documents that were not flagged).
-- Near-duplicate detection (MinHash). Only exact duplicates were measured.
-- Byte budget per bucket and per-document length cap.
+## Preguntas abiertas
+
+- Cobertura de los marcadores de voseo (leer documentos informales de `.ar` que no fueron marcados).
+- Detección de casi duplicados (MinHash). Solo se midieron duplicados exactos.
+- Más texto conversacional con licencia limpia, porque el cubo informal está limitado por la disponibilidad.
