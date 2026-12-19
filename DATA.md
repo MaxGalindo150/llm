@@ -43,7 +43,7 @@ Measured on random samples from shard 0, whitespace-split words.
 
 ## Evaluation set
 
-Built by `scripts/make_eval_set.py` (seed 42) and written to `$DATA_DIR/eval/eval.parquet` with a `manifest.json`.
+Built by `src/data/make_eval_set.py` (seed 42) and written to `$DATA_DIR/eval/eval.parquet` with a `manifest.json`.
 
 - 5,000 documents of at least 200 characters, deduplicated by text hash: 2,000 LatamGPT (es, MX), 2,000 FineWeb-2 `.mx`, 1,000 FineWeb-2 other domains.
 - Taken only from shard 0 of each corpus. Tokenizer training data must come from other shards, so train and eval stay disjoint at the file level. Exact and near duplicates across shards still need to be removed from the training data.
@@ -71,7 +71,7 @@ Comparison with the raw FineWeb-2 shard 0 (domain endings, share of documents):
 
 ## Shards for the tokenizer corpus
 
-Downloaded on 2026-12-17 with `scripts/download_tokenizer_corpus.sh` (revisions pinned in the script). Shard 0 of FineWeb-2 and LatamGPT is reserved for the evaluation set and is not used for training.
+Downloaded on 2026-12-17 with `src/data/download_tokenizer_corpus.sh` (revisions pinned in the script). Shard 0 of FineWeb-2 and LatamGPT is reserved for the evaluation set and is not used for training.
 
 | Corpus | Revision | Files |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Tokenizer experiments
 
-Status: first round on the 1 GB prototype corpus. All numbers come from `scripts/eval_tokenizer.py` and `scripts/eval_private_chat.py`.
+Status: first round on the 1 GB prototype corpus. All numbers come from `src/tokenizer/eval_tokenizer.py` and `src/tokenizer/eval_private_chat.py`.
 
 ## Setup
 
@@ -20,8 +20,8 @@ Status: first round on the 1 GB prototype corpus. All numbers come from `scripts
 Reproduce:
 
 ```
-python scripts/train_tokenizer.py --digits d3l --vocab-size 32768 --name d3l_32k
-python scripts/eval_tokenizer.py d3l_32k --baselines
+python src/tokenizer/train_tokenizer.py --digits d3l --vocab-size 32768 --name d3l_32k
+python src/tokenizer/eval_tokenizer.py d3l_32k --baselines
 ```
 
 ## Experiment 1: how to split digits (vocabulary 32,768)
@@ -73,7 +73,7 @@ Spot check of Mexican slang (cost in tokens of ` word`, ours 32k): `ahorita`, `p
 
 ## Experiment 4: adding informal Mexican text to the corpus
 
-Informal candidates were found with a second pass over the shards (`scripts/compute_informal_features.py`, hostname plus counts of slang, laughter, chat abbreviations, emojis and letter elongation) and then re-scored on the text with a stricter slang list (`scripts/build_tokenizer_corpus.py --informal-share`). A document enters the `informal` bucket if it passes the candidate rule, has Mexican identity (`.mx` domain, country label Mexico, or 3 or more Mexican markers) and is not already voseo or Spain.
+Informal candidates were found with a second pass over the shards (`src/data/compute_informal_features.py`, hostname plus counts of slang, laughter, chat abbreviations, emojis and letter elongation) and then re-scored on the text with a stricter slang list (`src/data/build_tokenizer_corpus.py --informal-share`). A document enters the `informal` bucket if it passes the candidate rule, has Mexican identity (`.mx` domain, country label Mexico, or 3 or more Mexican markers) and is not already voseo or Spain.
 
 Findings about the candidates:
 
@@ -98,7 +98,7 @@ Emoji cost (tokens for ` <emoji>`, average over 16 common emojis): ours 32k 2.69
 
 ## Experiment 5: forcing digit groups and emojis into the vocabulary
 
-`scripts/force_tokens.py` appends merges at the lowest priority so that every 1-3 digit string (1,110) and the 200 most frequent symbols and emojis of the corpus (each with and without a leading space) become single tokens. Existing encodings are unchanged. The base tokenizer is trained with `--emoji-isolated` (every symbol is its own pre-token, so merges cannot cross emoji boundaries) at 31,400 tokens; 1,344 tokens are added and 24 reserved tokens pad the vocabulary to exactly 32,768. All 1,510 targets encode to a single token.
+`src/tokenizer/force_tokens.py` appends merges at the lowest priority so that every 1-3 digit string (1,110) and the 200 most frequent symbols and emojis of the corpus (each with and without a leading space) become single tokens. Existing encodings are unchanged. The base tokenizer is trained with `--emoji-isolated` (every symbol is its own pre-token, so merges cannot cross emoji boundaries) at 31,400 tokens; 1,344 tokens are added and 24 reserved tokens pad the vocabulary to exactly 32,768. All 1,510 targets encode to a single token.
 
 Corpus: prototype with 11.5% informal text. Vocabulary 32,768, `d3l`.
 
@@ -116,9 +116,9 @@ Corpus: prototype with 11.5% informal text. Vocabulary 32,768, `d3l`.
 
 ## Experiment 6: candidates trained on the 5 GB corpus
 
-Corpus `tokenizer_corpus`: 4.94 GB, 1.29 M documents (Mexico 37.1%, general 42.5%, informal 2.4%, Spain 7.4%, voseo 2.1%, English 8.5%). The informal bucket is limited by availability: only 0.17 GB of candidates exist and 0.119 GB survive the text-level score. Built with `scripts/build_tokenizer_corpus.py --total-gb 5 --informal-share 0.05` in 214 seconds.
+Corpus `tokenizer_corpus`: 4.94 GB, 1.29 M documents (Mexico 37.1%, general 42.5%, informal 2.4%, Spain 7.4%, voseo 2.1%, English 8.5%). The informal bucket is limited by availability: only 0.17 GB of candidates exist and 0.119 GB survive the text-level score. Built with `src/data/build_tokenizer_corpus.py --total-gb 5 --informal-share 0.05` in 214 seconds.
 
-Each size was trained twice, unforced (`u_*`) and with forced digit groups and emojis (`f_*`, `scripts/train_forced_tokenizer.sh`), all with `d3l` and isolated emojis. Training takes about 2 minutes each.
+Each size was trained twice, unforced (`u_*`) and with forced digit groups and emojis (`f_*`, `src/tokenizer/train_forced_tokenizer.sh`), all with `d3l` and isolated emojis. Training takes about 2 minutes each.
 
 | Vocabulary | forced tokens added | web tokens / word (unforced / forced) | chat tokens / word (unforced / forced) | tokens / number (forced) | embeddings share of 125M (d=768) |
 |---|---|---|---|---|---|
