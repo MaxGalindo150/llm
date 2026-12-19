@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download the shards used to build the tokenizer training corpus.
 # Shard 0 of FineWeb-2 and LatamGPT is reserved for the evaluation set
-# (see scripts/make_eval_set.py), so it is not listed here.
+# (see src/data/make_eval_set.py), so it is not listed here.
 # Requires `hf` and a Hugging Face login with access to LatamGPT-Corpus-1.0.
 set -euo pipefail
 

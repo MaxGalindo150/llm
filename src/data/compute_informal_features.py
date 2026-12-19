@@ -4,7 +4,7 @@ Writes `$DATA_DIR/features_informal/<corpus>__<shard>.parquet` (no text). Evalua
 Stage 2 can combine these columns with the main feature tables through (corpus, shard, id).
 
 Usage:
-    python scripts/compute_informal_features.py --procs 4
+    python src/data/compute_informal_features.py --procs 4
 """
 
 import argparse
