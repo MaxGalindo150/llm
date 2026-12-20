@@ -17,3 +17,6 @@ notebooks = [
 tokenizer = [
     "tokenizers>=0.22,<1.0",
 ]
+train = [
+    "torch>=2.16.0",
+]
