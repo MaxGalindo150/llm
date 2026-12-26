@@ -26,8 +26,9 @@ Gracias por tu interés. Este es un proyecto abierto: un modelo de lenguaje opti
 2. Si cambias el tokenizador, ejecuta `python src/tokenizer/check_tokenizer.py artifacts/tokenizer/v1/tokenizer.json` y registra el resultado en `docs/tokenizer_experiments.md`.
 3. Cuando exista código del modelo, cada implementación se verifica contra una referencia (por ejemplo, C contra PyTorch y CUDA contra C).
 4. Actualiza la documentación afectada en `docs/` y en `DATA.md`.
-5. Commits con el formato `tipo(alcance): descripción`, en imperativo y de máximo 72 caracteres (por ejemplo, `feat(tokenizer): add tokenizer v2`). Commits pequeños y enfocados.
-6. Abre un Pull Request con la plantilla: incluye predicción (si hay experimento), verificación y resultado.
+5. Antes de abrir el PR, pasa el linter y el formateador: `ruff check .` y `ruff format .`. Ruff vive en el grupo `dev`; como `uv sync` es exacto y quita los grupos que no nombres, incluye todos los que uses, por ejemplo `uv sync --group data --group tokenizer --group notebooks --group train --group dev`.
+6. Commits con el formato `tipo(alcance): descripción`, en imperativo y de máximo 72 caracteres (por ejemplo, `feat(tokenizer): add tokenizer v2`). Commits pequeños y enfocados.
+7. Abre un Pull Request con la plantilla: incluye predicción (si hay experimento), verificación y resultado.
 
 ## Crédito
 
