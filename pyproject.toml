@@ -10,6 +10,9 @@ data = [
     "huggingface-hub>=2.7.0",
     "pyarrow>=26.0.1",
 ]
+dev = [
+    "ruff>=0.17.8",
+]
 notebooks = [
     "jupyterlab>=4.7.0",
     "tiktoken>=0.14.0",
@@ -20,3 +23,7 @@ tokenizer = [
 train = [
     "torch>=2.16.0",
 ]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.ipynb"]
