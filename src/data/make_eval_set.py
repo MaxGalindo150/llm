@@ -48,7 +48,11 @@ def url_tld(url):
 
 def is_latam_mx(df):
     countries = df["country"].fillna("")
-    return (df["language"] == "spanish") & countries.str.contains("Mexico") & (countries.str.count(",") <= 1)
+    return (
+        (df["language"] == "spanish")
+        & countries.str.contains("Mexico")
+        & (countries.str.count(",") <= 1)
+    )
 
 
 def collect(path, columns, keep, per_batch, rng):
@@ -64,9 +68,27 @@ def collect(path, columns, keep, per_batch, rng):
 def main():
     rng = random.Random(SEED)
     pools = {
-        "latam_mx": collect(LATAM_FILE, ["id", "text", "country", "language"], is_latam_mx, TARGETS["latam_mx"][1], rng),
-        "fineweb_mx": collect(FINEWEB_FILE, ["id", "text", "url"], lambda d: d["url"].map(url_tld) == "mx", TARGETS["fineweb_mx"][1], rng),
-        "fineweb_other": collect(FINEWEB_FILE, ["id", "text", "url"], lambda d: d["url"].map(url_tld) != "mx", TARGETS["fineweb_other"][1], rng),
+        "latam_mx": collect(
+            LATAM_FILE,
+            ["id", "text", "country", "language"],
+            is_latam_mx,
+            TARGETS["latam_mx"][1],
+            rng,
+        ),
+        "fineweb_mx": collect(
+            FINEWEB_FILE,
+            ["id", "text", "url"],
+            lambda d: d["url"].map(url_tld) == "mx",
+            TARGETS["fineweb_mx"][1],
+            rng,
+        ),
+        "fineweb_other": collect(
+            FINEWEB_FILE,
+            ["id", "text", "url"],
+            lambda d: d["url"].map(url_tld) != "mx",
+            TARGETS["fineweb_other"][1],
+            rng,
+        ),
     }
 
     seen = set()
@@ -95,7 +117,10 @@ def main():
         "seed": SEED,
         "min_chars": MIN_CHARS,
         "revisions": REVISIONS,
-        "files": {"fineweb": str(FINEWEB_FILE.relative_to(DATA_DIR)), "latamgpt": str(LATAM_FILE.relative_to(DATA_DIR))},
+        "files": {
+            "fineweb": str(FINEWEB_FILE.relative_to(DATA_DIR)),
+            "latamgpt": str(LATAM_FILE.relative_to(DATA_DIR)),
+        },
         "counts": counts,
         "total_chars": int(eval_set["text"].str.len().sum()),
     }

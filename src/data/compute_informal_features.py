@@ -24,7 +24,10 @@ BATCH_SIZE = 10_000
 EVAL_SHARDS = {("fineweb2", "000_00000"), ("hq", "000_00000"), ("latamgpt", "train-00000-of-00101")}
 
 FILES = (
-    [("fineweb2", p) for p in sorted((DATA_DIR / "fineweb-2/data/spa_Latn/train").glob("*.parquet"))]
+    [
+        ("fineweb2", p)
+        for p in sorted((DATA_DIR / "fineweb-2/data/spa_Latn/train").glob("*.parquet"))
+    ]
     + [("hq", p) for p in sorted((DATA_DIR / "fineweb2-hq/spa_Latn").glob("*.parquet"))]
     + [("latamgpt", p) for p in sorted((DATA_DIR / "latamgpt").glob("train-*.parquet"))]
 )
@@ -38,7 +41,7 @@ SLANG = re.compile(
 )
 LAUGH = re.compile(r"\b(?:ja){2,}\b|\b(?:je){2,}\b|\bx+d+\b|\bjs{2,}\b|\blol\b", re.IGNORECASE)
 CHAT_ABBR = re.compile(r"\b(?:xq|pq|tmb|tb|bn|mjr|q|k|ke|pls|plis|porfa|porfavor)\b", re.IGNORECASE)
-EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+EMOJI = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
 ELONGATION = re.compile(r"([a-záéíóúñ])\1{3,}", re.IGNORECASE)
 URL_FORUM = re.compile(
     r"foro|forum|comment|comentario|blogspot|wordpress|opinion|opiniones|review|resena|reseña|respuestas|answers|yahoo|chat|discusion|hilo|thread|tema",

@@ -22,14 +22,20 @@ import pyarrow.parquet as pq
 from tokenizers import Tokenizer
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "~/data")).expanduser()
-EMOJI_RE = re.compile("[\u2600-\u27bf\U0001F300-\U0001FAFF]\ufe0f?")  # symbols, dingbats and pictographs; no arrows, boxes or shapes
+EMOJI_RE = re.compile(
+    "[\u2600-\u27bf\U0001f300-\U0001faff]\ufe0f?"
+)  # symbols, dingbats and pictographs; no arrows, boxes or shapes
 CURATED = list(
     "😂❤😍🤣😊🙏💕😭😘👍😅👏😁🔥😉🥰💔💯🤔🙄😎💪😢👀🎉✨😔🤗😋💙💜💚😡😴🤩😜😱🙌😏😬😒😞🤷🤦💀🤝👌🤞😆😃😄😀😇😈🥳🥲😪😤😩😫🤤😳😐😑🙃😝😛🤪😌😓😥😰😨😮🤭🤫🤐🤡👋🙈🙉🙊💋💖💗💓💞💝💘💩⭐🌟💥🎂🎁🍻🍺🍕🌮⚽🏆"
 )
 
 
 def bytes_to_unicode():
-    bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
+    bs = (
+        list(range(ord("!"), ord("~") + 1))
+        + list(range(ord("¡"), ord("¬") + 1))
+        + list(range(ord("®"), ord("ÿ") + 1))
+    )
     cs = bs[:]
     n = 0
     for b in range(256):
@@ -137,7 +143,9 @@ def main():
     parser.add_argument("--emojis", type=int, default=200)
     parser.add_argument("--target-vocab", type=int, default=32_768)
     parser.add_argument("--corpus", default="tokenizer_corpus_proto_inf10")
-    parser.add_argument("--emoji-file", default=None, help="curated emoji list (replaces the corpus frequencies)")
+    parser.add_argument(
+        "--emoji-file", default=None, help="curated emoji list (replaces the corpus frequencies)"
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -156,9 +164,13 @@ def main():
     for t in sorted(targets, key=lambda s: (len(s.encode("utf-8")), s)):
         bpe.force(t)
     needed = len(bpe.vocab) - start_size
-    print(f"vocabulario base: {start_size} | tokens nuevos: {needed} | total: {len(bpe.vocab)} | objetivo: {args.target_vocab}")
+    print(
+        f"vocabulario base: {start_size} | tokens nuevos: {needed} | total: {len(bpe.vocab)} | objetivo: {args.target_vocab}"
+    )
     if len(bpe.vocab) > args.target_vocab:
-        raise SystemExit(f"se pasa del objetivo por {len(bpe.vocab) - args.target_vocab}; entrena la base con vocab_size={args.target_vocab - needed - 5} o menos")
+        raise SystemExit(
+            f"se pasa del objetivo por {len(bpe.vocab) - args.target_vocab}; entrena la base con vocab_size={args.target_vocab - needed - 5} o menos"
+        )
     if args.dry_run:
         return
 
@@ -184,7 +196,9 @@ def main():
         "targets_not_single_token": bad,
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(json.dumps({k: v for k, v in meta.items() if k != "emojis"}, indent=2, ensure_ascii=False))
+    print(
+        json.dumps({k: v for k, v in meta.items() if k != "emojis"}, indent=2, ensure_ascii=False)
+    )
     print("primeros emojis:", "".join(emojis[:40]))
 
 

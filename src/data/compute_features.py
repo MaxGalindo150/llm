@@ -24,7 +24,10 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", "~/data")).expanduser()
 BATCH_SIZE = 10_000
 
 FILES = (
-    [("fineweb2", p) for p in sorted((DATA_DIR / "fineweb-2/data/spa_Latn/train").glob("*.parquet"))]
+    [
+        ("fineweb2", p)
+        for p in sorted((DATA_DIR / "fineweb-2/data/spa_Latn/train").glob("*.parquet"))
+    ]
     + [("hq", p) for p in sorted((DATA_DIR / "fineweb2-hq/spa_Latn").glob("*.parquet"))]
     + [("latamgpt", p) for p in sorted((DATA_DIR / "latamgpt").glob("train-*.parquet"))]
 )
@@ -40,9 +43,7 @@ MOJI_CP1252 = re.compile(r"Ã[\u00a0-\u00bf]|Â[¿¡«»]|â€[™œ”“¦]")
 MOJI_MAC = re.compile(r"√[±©°≠≥∫]|¬[ø°]|√[Ī]")
 LOST_E_MAC = re.compile(r"(?<=[A-Za-z])√(?=[a-z])")
 LOST_E_CP = re.compile(r"(?<=[a-z])Ã(?=[a-z])")
-ANY_ENCODING = re.compile(
-    r"\\u[0-9a-fA-F]{4}|Ã|Â[¿¡«»]|â€|√|¬[ø°]"
-)
+ANY_ENCODING = re.compile(r"\\u[0-9a-fA-F]{4}|Ã|Â[¿¡«»]|â€|√|¬[ø°]")
 NON_LETTER = re.compile(r"[\W\d_]+")
 ACCENTED = "áéíóúüñÁÉÍÓÚÜÑ"
 
@@ -66,7 +67,7 @@ MEXICO_ACRONYMS = re.compile(r"\b(?:SAT|RFC|INE|CFE|MXN)\b")
 
 
 def fix_escapes(t):
-    t = ESCAPE.sub(lambda m: chr(int(m.group(0)[2:], 16)), t)
+    t = ESCAPE.sub(lambda m: chr(int(m.group(0)[2:], 16)), t)  # noqa: FURB166 (strips a backslash-u prefix, not 0x)
     return t.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
@@ -86,7 +87,10 @@ def fix_mojibake_runs(t):
 def encoding_markers(t):
     return (
         len(ESCAPE.findall(t)),
-        len(MOJI_CP1252.findall(t)) + len(MOJI_MAC.findall(t)) + len(LOST_E_MAC.findall(t)) + len(LOST_E_CP.findall(t)),
+        len(MOJI_CP1252.findall(t))
+        + len(MOJI_MAC.findall(t))
+        + len(LOST_E_MAC.findall(t))
+        + len(LOST_E_CP.findall(t)),
     )
 
 
@@ -158,7 +162,9 @@ def process(args):
     tmp = out.with_suffix(".tmp")
     n = 0
     with pq.ParquetWriter(tmp, SCHEMA) as writer:
-        for batch in pf.iter_batches(batch_size=BATCH_SIZE, columns=COLUMNS[corpus], row_groups=groups):
+        for batch in pf.iter_batches(
+            batch_size=BATCH_SIZE, columns=COLUMNS[corpus], row_groups=groups
+        ):
             d = batch.to_pydict()
             rows = []
             for i, text in enumerate(d["text"]):

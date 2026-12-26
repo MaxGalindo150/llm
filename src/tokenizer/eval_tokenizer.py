@@ -19,7 +19,16 @@ from tokenizers import Tokenizer
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "~/data")).expanduser()
 NUMBER = re.compile(r"\d[\d.,]*\d|\d")
-EXAMPLES = ["$1,250.00", "55 1234 5678", "12/03/2021", "1234567", "¿Cómo estás?", "canción", "Ciudad de México", "no manches, güey"]
+EXAMPLES = [
+    "$1,250.00",
+    "55 1234 5678",
+    "12/03/2021",
+    "1234567",
+    "¿Cómo estás?",
+    "canción",
+    "Ciudad de México",
+    "no manches, güey",
+]
 
 
 class HFTokenizer:
@@ -77,13 +86,17 @@ def evaluate(tk, df, numbers):
     num_ids = tk.encode_many(numbers)
     result["numbers"] = {
         "avg_tokens_per_number": round(sum(len(i) for i in num_ids) / len(numbers), 4),
-        "avg_tokens_per_digit": round(sum(len(i) for i in num_ids) / sum(sum(c.isdigit() for c in n) for n in numbers), 4),
+        "avg_tokens_per_digit": round(
+            sum(len(i) for i in num_ids) / sum(sum(c.isdigit() for c in n) for n in numbers), 4
+        ),
     }
     result["examples"] = {e: tk.pieces(e) for e in EXAMPLES}
     vocab = tk.vocab_texts()
     if vocab:
         result["vocab_size"] = len(vocab)
-        result["pct_vocab_digit_only"] = round(sum(bool(v) and v.strip().isdigit() for v in vocab) / len(vocab) * 100, 2)
+        result["pct_vocab_digit_only"] = round(
+            sum(bool(v) and v.strip().isdigit() for v in vocab) / len(vocab) * 100, 2
+        )
     result["round_trip_failures"] = tk.round_trip_failures(df["text"].tolist())
     return result
 
@@ -98,7 +111,9 @@ def main():
     rng = random.Random(0)
     numbers = sorted({m for t in df["text"] for m in NUMBER.findall(t)})
     numbers = rng.sample(numbers, min(20_000, len(numbers)))
-    print(f"documentos de evaluacion: {len(df):,} | numeros distintos muestreados: {len(numbers):,}")
+    print(
+        f"documentos de evaluacion: {len(df):,} | numeros distintos muestreados: {len(numbers):,}"
+    )
 
     tokenizers = [HFTokenizer(n) for n in args.names]
     if args.baselines:
@@ -108,7 +123,9 @@ def main():
     for tk in tokenizers:
         results[tk.name] = evaluate(tk, df, numbers)
         if isinstance(tk, HFTokenizer):
-            (DATA_DIR / "tokenizers" / tk.name / "eval.json").write_text(json.dumps(results[tk.name], indent=2, ensure_ascii=False) + "\n")
+            (DATA_DIR / "tokenizers" / tk.name / "eval.json").write_text(
+                json.dumps(results[tk.name], indent=2, ensure_ascii=False) + "\n"
+            )
 
     rows = {}
     for name, r in results.items():

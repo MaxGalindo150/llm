@@ -53,7 +53,9 @@ def build_tokenizer(digits, emoji_isolated=False):
     tok.normalizer = normalizers.NFC()
     tok.pre_tokenizer = pre_tokenizers.Sequence(
         [
-            pre_tokenizers.Split(Regex(split_pattern(digits, emoji_isolated)), behavior="isolated", invert=False),
+            pre_tokenizers.Split(
+                Regex(split_pattern(digits, emoji_isolated)), behavior="isolated", invert=False
+            ),
             pre_tokenizers.ByteLevel(add_prefix_space=False, use_regex=False),
         ]
     )
@@ -80,8 +82,18 @@ def main():
     parser.add_argument("--vocab-size", type=int, default=32_768)
     parser.add_argument("--corpus", default="tokenizer_corpus_proto")
     parser.add_argument("--name", required=True)
-    parser.add_argument("--emoji-isolated", action="store_true", help="isolate every symbol/emoji as its own pre-token")
-    parser.add_argument("--repeat", action="append", default=[], metavar="BUCKET:N", help="count the documents of a bucket N times (up-weighting)")
+    parser.add_argument(
+        "--emoji-isolated",
+        action="store_true",
+        help="isolate every symbol/emoji as its own pre-token",
+    )
+    parser.add_argument(
+        "--repeat",
+        action="append",
+        default=[],
+        metavar="BUCKET:N",
+        help="count the documents of a bucket N times (up-weighting)",
+    )
     args = parser.parse_args()
 
     files = corpus_files(DATA_DIR / args.corpus)
@@ -114,7 +126,11 @@ def main():
         "train_seconds": seconds,
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(json.dumps({k: v for k, v in meta.items() if k not in ("pattern", "special_tokens")}, indent=2))
+    print(
+        json.dumps(
+            {k: v for k, v in meta.items() if k not in ("pattern", "special_tokens")}, indent=2
+        )
+    )
 
 
 if __name__ == "__main__":

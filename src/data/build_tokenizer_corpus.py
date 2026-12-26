@@ -44,7 +44,17 @@ BASE_MIX = {"mexico": 0.35, "general": 0.45, "spain": 0.07, "voseo": 0.02, "engl
 INFORMAL_MARGIN = 2.0  # the text-level informal score drops many candidates
 INFORMAL_MIN_SCORE = 2
 INFORMAL_MIN_WORDS = 20
-INFORMAL_COLUMNS = ["corpus", "shard", "id", "n_words", "n_slang", "n_laugh", "n_chat_abbr", "n_emoji", "n_elongation"]
+INFORMAL_COLUMNS = [
+    "corpus",
+    "shard",
+    "id",
+    "n_words",
+    "n_slang",
+    "n_laugh",
+    "n_chat_abbr",
+    "n_emoji",
+    "n_elongation",
+]
 
 SOURCE_PATHS = {
     "fineweb2": lambda shard: DATA_DIR / "fineweb-2/data/spa_Latn/train" / f"{shard}.parquet",
@@ -59,7 +69,7 @@ ANY_ENCODING = re.compile(r"\\u[0-9a-fA-F]{4}|Ã|Â[¿¡«»]|â€|√|¬[ø°]
 
 
 def fix_escapes(t):
-    t = ESCAPE.sub(lambda m: chr(int(m.group(0)[2:], 16)), t)
+    t = ESCAPE.sub(lambda m: chr(int(m.group(0)[2:], 16)), t)  # noqa: FURB166 (strips a backslash-u prefix, not 0x)
     return t.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
@@ -93,7 +103,9 @@ def cap_text(t, cap=CAP_BYTES):
 
 
 def doc_hash(text):
-    return xxhash.xxh64_intdigest(" ".join(unicodedata.normalize("NFC", text).lower().split()).encode("utf-8", "replace"))
+    return xxhash.xxh64_intdigest(
+        " ".join(unicodedata.normalize("NFC", text).lower().split()).encode("utf-8", "replace")
+    )
 
 
 # ---- language windows (same lists as notebooks/corpus_language.ipynb) ----
@@ -137,7 +149,7 @@ STRICT_SLANG = re.compile(
 )
 STRICT_LAUGH = re.compile(r"\b(?:ja){2,}\b|\b(?:je){2,}\b|\bx+d+\b|\blol\b", re.IGNORECASE)
 STRICT_CHAT = re.compile(r"\b(?:xq|pq|tmb|porfa|porfavor|ke)\b", re.IGNORECASE)
-EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+EMOJI = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
 ELONGATION = re.compile(r"([a-záéíóúñ])\1{3,}", re.IGNORECASE)
 
 
@@ -173,7 +185,11 @@ def assign_buckets(df):
     country = df["country"].fillna("")
     mx_label = (~web) & country.str.contains("Mexico") & (df["n_countries"] <= 2)
     return np.select(
-        [df["n_voseo"] >= 3, (df["n_spain"] >= 3) | (web & (df["group"] == "es")), (df["n_mexico"] >= 3) | (web & (df["group"] == "mx")) | mx_label],
+        [
+            df["n_voseo"] >= 3,
+            (df["n_spain"] >= 3) | (web & (df["group"] == "es")),
+            (df["n_mexico"] >= 3) | (web & (df["group"] == "mx")) | mx_label,
+        ],
         ["voseo", "spain", "mexico"],
         "general",
     )
@@ -186,11 +202,17 @@ def select(args, report):
     keep = df["nchars"] >= MIN_CHARS
     keep &= ~((df["nchars"] >= TILDES_MIN_CHARS) & (df["prop_tildes"] < MIN_TILDES))
     keep &= df["n_residual"] < MAX_RESIDUAL
-    keep &= (web & (df["language_score"] >= MIN_LANGUAGE_SCORE)) | (~web & (df["language"] == "spanish"))
+    keep &= (web & (df["language_score"] >= MIN_LANGUAGE_SCORE)) | (
+        ~web & (df["language"] == "spanish")
+    )
     df = df[keep].copy()
     report["after_quality_filters"] = len(df)
 
-    eval_texts = pq.read_table(DATA_DIR / "eval" / "eval.parquet", columns=["text"]).column("text").to_pylist()
+    eval_texts = (
+        pq.read_table(DATA_DIR / "eval" / "eval.parquet", columns=["text"])
+        .column("text")
+        .to_pylist()
+    )
     eval_hashes = np.array([doc_hash(t) for t in eval_texts], dtype=np.uint64)
     df = df[~df["hash"].isin(eval_hashes)]
     report["after_eval_removal"] = len(df)
@@ -202,17 +224,30 @@ def select(args, report):
     mix = dict(BASE_MIX)
     if args.informal_share > 0:
         inf = pd.concat(
-            [pq.read_table(f, columns=INFORMAL_COLUMNS).to_pandas() for f in sorted((DATA_DIR / "features_informal").glob("*.parquet"))],
+            [
+                pq.read_table(f, columns=INFORMAL_COLUMNS).to_pandas()
+                for f in sorted((DATA_DIR / "features_informal").glob("*.parquet"))
+            ],
             ignore_index=True,
         )
         df = df.merge(inf, on=["corpus", "shard", "id"], how="left")
         signals = df[["n_slang", "n_laugh", "n_chat_abbr", "n_emoji", "n_elongation"]].sum(axis=1)
         density = signals / df["n_words"].clip(lower=1) * 1000
-        candidate = (df["n_laugh"] >= 2) | (df["n_slang"] >= 3) | ((density >= 8) & (df["n_words"] >= INFORMAL_MIN_WORDS * 2))
+        candidate = (
+            (df["n_laugh"] >= 2)
+            | (df["n_slang"] >= 3)
+            | ((density >= 8) & (df["n_words"] >= INFORMAL_MIN_WORDS * 2))
+        )
         web = df["corpus"] != "latamgpt"
         country = df["country"].fillna("")
-        mexican = (web & (df["group"] == "mx")) | (~web & country.str.contains("Mexico") & (df["n_countries"] <= 2)) | (df["n_mexico"] >= 3)
-        df.loc[candidate & mexican & df["bucket"].isin(["mexico", "general"]), "bucket"] = "informal"
+        mexican = (
+            (web & (df["group"] == "mx"))
+            | (~web & country.str.contains("Mexico") & (df["n_countries"] <= 2))
+            | (df["n_mexico"] >= 3)
+        )
+        df.loc[candidate & mexican & df["bucket"].isin(["mexico", "general"]), "bucket"] = (
+            "informal"
+        )
         mix["informal"] = args.informal_share
         mix["general"] = round(mix["general"] - args.informal_share, 4)
     report["mix"] = mix
@@ -260,11 +295,16 @@ def extract_file(task):
                 if share_non_spanish(text) >= MAX_NON_ES_WINDOWS:
                     stats[f"dropped_language_{bucket}"] += 1
                     continue
-                if bucket == "informal" and (informal_score(text) < INFORMAL_MIN_SCORE or len(text.split()) < INFORMAL_MIN_WORDS):
+                if bucket == "informal" and (
+                    informal_score(text) < INFORMAL_MIN_SCORE
+                    or len(text.split()) < INFORMAL_MIN_WORDS
+                ):
                     stats["dropped_informal_score"] += 1
                     continue
                 text = cap_text(text)
-                rows[bucket].append({"id": doc_id, "corpus": corpus, "shard": shard, "bucket": bucket, "text": text})
+                rows[bucket].append(
+                    {"id": doc_id, "corpus": corpus, "shard": shard, "bucket": bucket, "text": text}
+                )
                 stats[f"docs_{bucket}"] += 1
                 stats[f"bytes_{bucket}"] += len(text.encode("utf-8"))
             for bucket, r in rows.items():
@@ -273,7 +313,9 @@ def extract_file(task):
                 if bucket not in writers:
                     d = out_dir / bucket
                     d.mkdir(parents=True, exist_ok=True)
-                    writers[bucket] = pq.ParquetWriter(d / f"{corpus}__{shard}.parquet", pa.Table.from_pylist(r).schema)
+                    writers[bucket] = pq.ParquetWriter(
+                        d / f"{corpus}__{shard}.parquet", pa.Table.from_pylist(r).schema
+                    )
                 writers[bucket].write_table(pa.Table.from_pylist(r))
     finally:
         for w in writers.values():
@@ -284,12 +326,22 @@ def extract_file(task):
 def extract_english(args, out_dir):
     total = args.total_gb * 1e9 * BASE_MIX["english"]
     table = pq.read_table(ENGLISH_PATH, columns=["id", "text", "language_score"]).to_pandas()
-    table = table[(table["language_score"] >= EN_MIN_SCORE) & (table["text"].str.len() >= MIN_CHARS)]
+    table = table[
+        (table["language_score"] >= EN_MIN_SCORE) & (table["text"].str.len() >= MIN_CHARS)
+    ]
     table = table.sample(frac=1, random_state=args.seed)
     rows, size = [], 0
     for doc_id, text in zip(table["id"], table["text"]):
         text = cap_text(unicodedata.normalize("NFC", text))
-        rows.append({"id": doc_id, "corpus": "fineweb_en", "shard": "000_00000", "bucket": "english", "text": text})
+        rows.append(
+            {
+                "id": doc_id,
+                "corpus": "fineweb_en",
+                "shard": "000_00000",
+                "bucket": "english",
+                "text": text,
+            }
+        )
         size += len(text.encode("utf-8"))
         if size >= total * MARGIN:
             break
@@ -306,12 +358,22 @@ def main():
     parser.add_argument("--total-gb", type=float, default=5.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--procs", type=int, default=5)
-    parser.add_argument("--informal-share", type=float, default=0.0, help="share of bytes for the informal Mexican bucket (taken from general)")
+    parser.add_argument(
+        "--informal-share",
+        type=float,
+        default=0.0,
+        help="share of bytes for the informal Mexican bucket (taken from general)",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     random.seed(args.seed)
     out_dir = DATA_DIR / args.out
-    report = {"seed": args.seed, "total_gb": args.total_gb, "informal_share": args.informal_share, "cap_bytes": CAP_BYTES}
+    report = {
+        "seed": args.seed,
+        "total_gb": args.total_gb,
+        "informal_share": args.informal_share,
+        "cap_bytes": CAP_BYTES,
+    }
     start = time.time()
 
     selected = select(args, report)
