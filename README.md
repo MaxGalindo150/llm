@@ -76,10 +76,10 @@ El código del modelo (referencia en PyTorch, C y CUDA) y el de entrenamiento vi
 
 ## Instalación
 
-El entorno de Python se administra con [uv](https://docs.astral.sh/uv/). Las dependencias están en grupos (`data`, `tokenizer`, `notebooks` y `train`) para que cada máquina instale solo lo que necesita:
+El entorno de Python se administra con [uv](https://docs.astral.sh/uv/). Las dependencias están en grupos (`data`, `tokenizer`, `notebooks`, `train` y `dev`) para que cada máquina instale solo lo que necesita. `uv sync` es exacto: quita los grupos que no nombres, así que incluye todos los que uses:
 
 ```
-uv sync --group data --group tokenizer --group notebooks
+uv sync --group data --group tokenizer --group notebooks --group train --group dev
 ```
 
 Los datos nunca se suben al repositorio. Los scripts leen y escriben en `DATA_DIR` (por defecto `~/data`). Para descargar los corpus hace falta iniciar sesión en Hugging Face con acceso a LatamGPT-Corpus-1.0.
