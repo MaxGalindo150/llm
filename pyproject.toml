@@ -27,7 +27,8 @@ train = [
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["*.ipynb"]
+# optim.py is a verbatim copy of nanochat: keep it diffable against upstream
+extend-exclude = ["*.ipynb", "src/model/optim.py"]
 
 [tool.pyright]
 venvPath = "."
