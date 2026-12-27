@@ -11,6 +11,7 @@ import random
 import re
 import unicodedata
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pyarrow.parquet as pq
@@ -73,7 +74,7 @@ class TiktokenBaseline:
 
 
 def evaluate(tk, df, numbers):
-    result = {"vocab_size": None}
+    result: dict[str, Any] = {"vocab_size": None}
     all_ids = tk.encode_many(df["text"].tolist())
     df = df.assign(n_tokens=[len(i) for i in all_ids])
     df["n_words"] = df["text"].str.split().str.len()

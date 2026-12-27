@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import cast
 
 import torch
 import torch.nn.functional as F
@@ -66,8 +67,8 @@ class Linear(nn.Linear):
     but matmuls run in the activation dtype (typically bf16).
     """
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.linear(x, self.weight.to(dtype=x.dtype))
+    def forward(self, input: torch.Tensor) -> torch.Tensor:
+        return F.linear(input, self.weight.to(dtype=input.dtype))
 
 
 class SelfAttention(nn.Module):
@@ -246,7 +247,8 @@ class Transformer(nn.Module):
         # Uniform with bound sqrt(3) * std has the same std as a normal (and avoids outliers)
         d_model = self.config.d_model
         s = 3**0.5 * d_model**-0.5
-        for block in self.layers:
+        for module in self.layers:
+            block = cast(Block, module)
             nn.init.uniform_(block.attention.Wq.weight, -s, s)
             nn.init.uniform_(block.attention.Wk.weight, -s, s)
             nn.init.uniform_(block.attention.Wv.weight, -s, s)
@@ -270,8 +272,9 @@ class Transformer(nn.Module):
 
         # Value embeddings (like Wv) and their gates (small positive: slightly above neutral)
         for ve in self.value_embeds.values():
-            nn.init.uniform_(ve.weight, -s, s)
-        for block in self.layers:
+            nn.init.uniform_(cast(nn.Embedding, ve).weight, -s, s)
+        for module in self.layers:
+            block = cast(Block, module)
             if block.attention.ve_gate is not None:
                 nn.init.uniform_(block.attention.ve_gate.weight, 0.0, 0.02)
 
