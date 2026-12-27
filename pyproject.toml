@@ -21,9 +21,14 @@ tokenizer = [
     "tokenizers>=0.22,<1.0",
 ]
 train = [
+    "kernels>=0.19.3",
     "torch>=2.16.0",
 ]
 
 [tool.ruff]
 line-length = 100
 extend-exclude = ["*.ipynb"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
