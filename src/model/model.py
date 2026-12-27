@@ -227,7 +227,6 @@ class Transformer(nn.Module):
         self.register_buffer("cos", cos, persistent=False)
         self.register_buffer("sin", sin, persistent=False)
 
-
     @torch.no_grad()
     def init_weights(self):
         """Initialize the full model in one place (follows nanochat).
