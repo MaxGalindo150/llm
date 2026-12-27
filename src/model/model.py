@@ -292,6 +292,111 @@ class Transformer(nn.Module):
             for ve in self.value_embeds.values():
                 ve.to(dtype=COMPUTE_DTYPE)
 
+    def get_device(self) -> torch.device:
+        return self.wte.weight.device
+
+    def estimate_flops(self) -> int:
+        """Estimated FLOPs per token for the model (forward + backward).
+
+        Each matmul weight parameter contributes 2 FLOPs (multiply, accumulate) in forward and
+        twice that in backward, so 2 + 4 = 6. On top of that, 12 * h * q * effective_seq_len
+        accounts for the q @ k matmuls inside the attention, where h is the number of query
+        heads and q the head dimension. With sliding windows, effective_seq_len varies per layer
+        (capped by the window size).
+
+        Ref: https://arxiv.org/abs/2204.02311 (PaLM). It is ~1% off the exact formulas of the
+        Chinchilla paper, which also counts the embedding lookup and the softmax as FLOPs.
+        """
+        h = self.config.n_heads
+        q = self.config.d_model // self.config.n_heads
+        t = self.config.max_seq_len
+        attn_flops = 0
+        for window_size in self.window_sizes:
+            window = window_size[0]  # (left, right) tuple, we use left
+            effective_seq = t if window < 0 else min(window, t)
+            attn_flops += 12 * h * q * effective_seq
+        return 6 * self.num_matmul_params() + attn_flops
+
+    def num_matmul_params(self) -> int:
+        """Number of parameters that participate in matmuls with the token stream.
+
+        Counted structurally: every matmul in this model goes through the Linear class, while
+        the non-matmul parameters (embeddings = lookups, per-layer scalars) are nn.Embedding or
+        raw Parameters.
+        """
+        return sum(m.weight.numel() for m in self.modules() if isinstance(m, Linear))
+
+    def estimate_decode_flops(self, context_len: int) -> int:
+        """Forward FLOPs to decode one token at a given context length.
+
+        2 FLOPs per matmul parameter, plus the attention over min(context, window) per layer.
+        """
+        h = self.config.n_heads
+        q = self.config.d_model // self.config.n_heads
+        attn_flops = sum(4 * h * q * min(context_len, window) for window, _ in self.window_sizes)
+        return 2 * self.num_matmul_params() + attn_flops
+
+    def estimate_prefill_flops(self, num_tokens: int) -> int:
+        """Forward FLOPs to prefill a prompt: causal, so token t attends to min(t, window)."""
+        h = self.config.n_heads
+        q = self.config.d_model // self.config.n_heads
+        attn_flops = 0
+        for window, _ in self.window_sizes:
+            w = min(window, num_tokens)
+            attended_tokens = w * (w + 1) // 2 + (num_tokens - w) * w  # ramp up to w, then flat
+            attn_flops += 4 * h * q * attended_tokens
+        return 2 * self.num_matmul_params() * num_tokens + attn_flops
+
+    def kv_bytes_per_token(self) -> int:
+        """Bytes to store one token of KV cache during inference, per row (all layers)."""
+        head_dim = self.config.d_model // self.config.n_heads
+        kv_dtype_bytes = COMPUTE_DTYPE.itemsize  # the KV cache is kept in the compute dtype
+        return self.config.n_layers * 2 * self.config.n_kv_heads * head_dim * kv_dtype_bytes
+
+    def kv_read_bytes(self, context_len: int) -> int:
+        """Bytes of KV cache read by one decode step at a given context length, per row.
+
+        Sliding window layers only attend to (and read) the last `window` tokens.
+        """
+        head_dim = self.config.d_model // self.config.n_heads
+        kv_dtype_bytes = COMPUTE_DTYPE.itemsize
+        total = 0
+        for window, _ in self.window_sizes:
+            total += (
+                2 * self.config.n_kv_heads * head_dim * kv_dtype_bytes * min(context_len, window)
+            )
+        return total
+
+    def num_scaling_params(self) -> dict[str, int]:
+        """Parameter counts per group, for the scaling-law analysis.
+
+        Kaplan et al. (https://arxiv.org/abs/2001.08361) excluded the embedding parameters and
+        Chinchilla (https://arxiv.org/abs/2203.15556) included all of them, so each group is
+        counted separately to allow trying the different conventions. The groups mirror the ones
+        of setup_optimizer().
+        """
+        wte = sum(p.numel() for p in self.wte.parameters())
+        value_embeds = sum(p.numel() for p in self.value_embeds.parameters())
+        lm_head = sum(p.numel() for p in self.lm_head.parameters())
+        transformer_matrices = sum(p.numel() for p in self.layers.parameters())
+        scalars = (
+            self.resid_lambdas.numel()
+            + self.x0_lambdas.numel()
+            + self.smear_gate.weight.numel()
+            + self.smear_lambda.numel()
+            + self.backout_lambda.numel()
+        )
+        total = wte + value_embeds + lm_head + transformer_matrices + scalars
+        assert total == sum(p.numel() for p in self.parameters()), "Parameter count mismatch"
+        return {
+            "wte": wte,
+            "value_embeds": value_embeds,
+            "lm_head": lm_head,
+            "transformer_matrices": transformer_matrices,
+            "scalars": scalars,
+            "total": total,
+        }
+
     def setup_optimizer(
         self,
         unembedding_lr=0.004,
@@ -408,7 +513,7 @@ class Transformer(nn.Module):
             f"Invalid window_pattern: {pattern}. Use only S and L."
         )
         long_window = config.max_seq_len
-        short_window = -(-long_window // 4 // 128) * 128  # ceil to the FA3 tile size (2048 -> 768)
+        short_window = -(-long_window // 4 // 128) * 128  # ceil to the FA3 tile size (2048 -> 512)
         char_to_window = {
             "L": (long_window, 0),
             "S": (short_window, 0),
