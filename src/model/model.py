@@ -167,7 +167,16 @@ class Block(nn.Module):
 
 
 class Transformer(nn.Module):
-    """The full model: embeddings, transformer blocks and the (untied) output head."""
+    """The full model: embeddings, transformer blocks and the (untied) output head.
+
+    __init__ only defines shapes: it is meant to run on the meta device (no data), and all the
+    data is created in init_weights(). Build it like this:
+
+        with torch.device("meta"):
+            model = Transformer(config)
+        model.to_empty(device=device)
+        model.init_weights()
+    """
 
     def __init__(self, config: ModelConfig):
         super().__init__()
@@ -218,7 +227,6 @@ class Transformer(nn.Module):
         self.register_buffer("cos", cos, persistent=False)
         self.register_buffer("sin", sin, persistent=False)
 
-        self.init_weights()
 
     @torch.no_grad()
     def init_weights(self):
@@ -267,6 +275,13 @@ class Transformer(nn.Module):
         for block in self.layers:
             if block.attention.ve_gate is not None:
                 nn.init.uniform_(block.attention.ve_gate.weight, 0.0, 0.02)
+
+        # Rotary embeddings: __init__ may have run on the meta device, so compute them for real here
+        head_dim = d_model // self.config.n_heads
+        cos, sin = self._precompute_rotary_embeddings(
+            self.rotary_seq_len, head_dim, base=self.config.rope_theta
+        )
+        self.cos, self.sin = cos, sin
 
         # Cast the embeddings to COMPUTE_DTYPE: the optimizer tolerates reduced precision there
         # and it saves memory. fp16 is the exception: GradScaler cannot unscale fp16 gradients.
@@ -494,7 +509,10 @@ if __name__ == "__main__":
         vocab_size=50,
         max_seq_len=16,
     )
-    model = Transformer(config).to(device)
+    with torch.device("meta"):
+        model = Transformer(config)
+    model.to_empty(device=device)
+    model.init_weights()
     tokens = torch.randint(0, config.vocab_size, (2, 7), device=device)
     targets = torch.randint(0, config.vocab_size, (2, 7), device=device)
 
