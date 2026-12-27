@@ -22,7 +22,10 @@ class ModelConfig:
     n_kv_heads: int = 3
     max_seq_len: int = 2048
     rope_theta: float = 100000.0
-    d_ff: int = 2048
+    # MLP: "relu2" (nanochat) with d_ff = 4 * d_model, or "swiglu" with d_ff = 8/3 * d_model
+    # (2048 for d_model=768). Both have the same number of parameters.
+    mlp: str = "relu2"
+    d_ff: int = 3072
     # Sliding window attention pattern, tiled across layers. The final layer is always L.
     # L = long (full context), S = short (quarter of the context).
     # Examples: "L" = all full context, "SL" = alternating, "SSL" = two short then one long.
@@ -36,6 +39,7 @@ class ModelConfig:
             "The number of KV heads must divide the number of heads."
         )
         assert ((self.d_model // self.n_heads) % 2) == 0, "The head dimension must be even."
+        assert self.mlp in ("relu2", "swiglu"), 'mlp must be "relu2" or "swiglu".'
         assert self.d_model >= SMEAR_CHANNELS, f"d_model must be at least {SMEAR_CHANNELS}."
 
 
@@ -136,7 +140,21 @@ class SelfAttention(nn.Module):
 
 
 class FeedForward(nn.Module):
-    """SwiGLU feed-forward: w2(silu(w1(x)) * w3(x))."""
+    """relu^2 feed-forward (as nanochat): c_proj(relu(c_fc(x))^2)."""
+
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        self.c_fc = Linear(config.d_model, config.d_ff, bias=False)
+        self.c_proj = Linear(config.d_ff, config.d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = self.c_fc(x)
+        x = F.relu(x).square()
+        return self.c_proj(x)
+
+
+class SwiGLUFeedForward(nn.Module):
+    """SwiGLU feed-forward: w2(silu(w1(x)) * w3(x)). Kept as an experiment against relu^2."""
 
     def __init__(self, config: ModelConfig):
         super().__init__()
@@ -152,7 +170,9 @@ class Block(nn.Module):
     def __init__(self, config: ModelConfig, layer_idx: int):
         super().__init__()
         self.attention = SelfAttention(config, layer_idx)
-        self.ff = FeedForward(config)
+        self.ff: FeedForward | SwiGLUFeedForward = (
+            SwiGLUFeedForward(config) if config.mlp == "swiglu" else FeedForward(config)
+        )
 
     def forward(
         self,
@@ -237,8 +257,8 @@ class Transformer(nn.Module):
         for each block:
             attention.Wq/Wk/Wv: uniform, std=1/sqrt(d_model)
             attention.Wo:       zeros
-            ff.w1, ff.w3:       uniform, std=0.4/sqrt(d_model)
-            ff.w2:              zeros
+            ff.c_fc:            uniform, std=0.4/sqrt(d_model)  (SwiGLU: w1 and w3)
+            ff.c_proj:          zeros                           (SwiGLU: w2)
         """
         # Embedding and unembedding
         nn.init.normal_(self.wte.weight, mean=0.0, std=0.8)
@@ -253,11 +273,14 @@ class Transformer(nn.Module):
             nn.init.uniform_(block.attention.Wk.weight, -s, s)
             nn.init.uniform_(block.attention.Wv.weight, -s, s)
             nn.init.zeros_(block.attention.Wo.weight)  # projections into the residual stream
-            nn.init.uniform_(
-                block.ff.w1.weight, -s * 0.4, s * 0.4
-            )  # 0.4x scale, as nanochat's c_fc
-            nn.init.uniform_(block.ff.w3.weight, -s * 0.4, s * 0.4)
-            nn.init.zeros_(block.ff.w2.weight)
+            ff = block.ff
+            if isinstance(ff, SwiGLUFeedForward):
+                nn.init.uniform_(ff.w1.weight, -s * 0.4, s * 0.4)
+                nn.init.uniform_(ff.w3.weight, -s * 0.4, s * 0.4)
+                nn.init.zeros_(ff.w2.weight)
+            else:
+                nn.init.uniform_(ff.c_fc.weight, -s * 0.4, s * 0.4)  # 0.4x scale, as nanochat
+                nn.init.zeros_(ff.c_proj.weight)
 
         # Per-layer scalars: stronger residual and more input embedding in early layers
         n_layers = self.config.n_layers
