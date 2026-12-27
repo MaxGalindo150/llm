@@ -17,14 +17,17 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from eval_tokenizer import HFTokenizer, TiktokenBaseline  # noqa: E402
+from eval_tokenizer import HFTokenizer, TiktokenBaseline
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "~/data")).expanduser()
 LINE = re.compile(
     r"^\u200e?\[?(\d{1,2}[/.]\d{1,2}[/.]\d{2,4}),?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:-\s*)?([^:]{1,80}):\s(.*)$"
 )
 URL = re.compile(r"https?://\S+")
-SKIP = re.compile(r"omitid[oa]|<multimedia|se elimin[oó] este mensaje|mensaje eliminado|cifrad|<adjunto", re.IGNORECASE)
+SKIP = re.compile(
+    r"omitid[oa]|<multimedia|se elimin[oó] este mensaje|mensaje eliminado|cifrad|<adjunto",
+    re.IGNORECASE,
+)
 WORD = re.compile(r"[^\W\d_]+")
 
 
@@ -69,7 +72,9 @@ def word_cost_distribution(tk, words):
     ids = tk.encode_many([" " + w for w in words])
     lengths = [len(i) for i in ids]
     n = len(lengths)
-    return {k: sum(1 for x in lengths if (x == k if k < 4 else x >= 4)) / n * 100 for k in (1, 2, 3, 4)}
+    return {
+        k: sum(1 for x in lengths if (x == k if k < 4 else x >= 4)) / n * 100 for k in (1, 2, 3, 4)
+    }
 
 
 def main():
@@ -82,9 +87,13 @@ def main():
     path = Path(args.chat).expanduser()
     messages = load_messages(path)
     words = [w for m in messages for w in WORD.findall(m)]
-    distinct = sorted(set(w.lower() for w in words))
-    print(f"mensajes: {len(messages):,} | palabras: {sum(len(m.split()) for m in messages):,} | palabras distintas: {len(distinct):,}")
-    print(f"caracteres por mensaje (mediana): {sorted(len(m) for m in messages)[len(messages) // 2]}")
+    distinct = sorted({w.lower() for w in words})
+    print(
+        f"mensajes: {len(messages):,} | palabras: {sum(len(m.split()) for m in messages):,} | palabras distintas: {len(distinct):,}"
+    )
+    print(
+        f"caracteres por mensaje (mediana): {sorted(len(m) for m in messages)[len(messages) // 2]}"
+    )
     if len(messages) < 200:
         print("AVISO: menos de 200 mensajes; los intervalos seran muy anchos.")
 
@@ -92,7 +101,9 @@ def main():
     if args.baselines:
         tokenizers += [TiktokenBaseline("o200k_base"), TiktokenBaseline("cl100k_base")]
 
-    print(f"\n{'tokenizador':14s} {'tok/palabra':>12s} {'IC 95%':>16s} {'bytes/token':>12s} | % de palabras distintas por costo en tokens: 1 / 2 / 3 / 4+")
+    print(
+        f"\n{'tokenizador':14s} {'tok/palabra':>12s} {'IC 95%':>16s} {'bytes/token':>12s} | % de palabras distintas por costo en tokens: 1 / 2 / 3 / 4+"
+    )
     for tk in tokenizers:
         rows = per_message_counts(tk, messages)
         lo, hi = bootstrap_ci(rows, 0, 1)

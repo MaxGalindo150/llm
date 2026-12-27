@@ -12,7 +12,7 @@ from pathlib import Path
 from tokenizers import Tokenizer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from force_tokens import emojis_from_file  # noqa: E402
+from force_tokens import emojis_from_file
 
 path = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts/tokenizer/v1/tokenizer.json")
 tok = Tokenizer.from_file(str(path))
@@ -38,12 +38,17 @@ def check(name, condition):
 # vocabulary and special tokens
 check("vocabulario de 49,152", tok.get_vocab_size() == 49_152)
 check("49,152 es multiplo de 128", tok.get_vocab_size() % 128 == 0)
-for i, name in enumerate(["<|endoftext|>", "<|pad|>", "<|system|>", "<|user|>", "<|assistant|>", "<|end_turn|>"]):
+for i, name in enumerate(
+    ["<|endoftext|>", "<|pad|>", "<|system|>", "<|user|>", "<|assistant|>", "<|end_turn|>"]
+):
     check(f"id de {name} es {i}", tok.token_to_id(name) == i)
 check("26 tokens reservados", all(tok.token_to_id(f"<|reserved_{i}|>") == 6 + i for i in range(26)))
 
 # every 1-3 digit string is a single token and always splits the same way
-check("todos los grupos de 1 a 3 digitos son un token", all(len(ids(f"{n:0{k}d}")) == 1 for k in (1, 2, 3) for n in range(10**k)))
+check(
+    "todos los grupos de 1 a 3 digitos son un token",
+    all(len(ids(f"{n:0{k}d}")) == 1 for k in (1, 2, 3) for n in range(10**k)),
+)
 check("1234567 -> 123 456 7", pieces("1234567") == ["123", "456", "7"])
 check("$1,250.50 -> $ 1 , 250 . 50", pieces("$1,250.50") == ["$", "1", ",", "250", ".", "50"])
 
@@ -55,7 +60,10 @@ check("emojis curados con espacio son un token", all(len(ids(" " + e)) == 1 for 
 # Spanish specifics
 check("¿ se separa de la palabra", pieces("¿Cómo")[0] == "¿")
 check("NFC: e + acento combinado == é", ids("cafe\u0301") == ids("café"))
-check("ñ y tildes sobreviven", tok.decode(ids("Ñandú, canción, pingüino")) == "Ñandú, canción, pingüino")
+check(
+    "ñ y tildes sobreviven",
+    tok.decode(ids("Ñandú, canción, pingüino")) == "Ñandú, canción, pingüino",
+)
 
 # round trip on varied text, including a fuzz test
 samples = [
@@ -76,7 +84,10 @@ bad = [s for s in samples if tok.decode(ids(s)) != unicodedata.normalize("NFC", 
 check(f"ida y vuelta en {len(samples)} textos", not bad)
 
 # behavior to know about: special-token strings written in the text become the special tokens
-check("un '<|endoftext|>' escrito en el texto se vuelve el token especial", ids("hola <|endoftext|>")[-1] == 0)
+check(
+    "un '<|endoftext|>' escrito en el texto se vuelve el token especial",
+    ids("hola <|endoftext|>")[-1] == 0,
+)
 
 if failures:
     print(f"\n{len(failures)} comprobaciones fallaron")

@@ -21,7 +21,10 @@ OUT_DIR = DATA_DIR / "features" / "hashes"
 BATCH_SIZE = 20_000
 
 FILES = (
-    [("fineweb2", p) for p in sorted((DATA_DIR / "fineweb-2/data/spa_Latn/train").glob("*.parquet"))]
+    [
+        ("fineweb2", p)
+        for p in sorted((DATA_DIR / "fineweb-2/data/spa_Latn/train").glob("*.parquet"))
+    ]
     + [("hq", p) for p in sorted((DATA_DIR / "fineweb2-hq/spa_Latn").glob("*.parquet"))]
     + [("latamgpt", p) for p in sorted((DATA_DIR / "latamgpt").glob("train-*.parquet"))]
 )
@@ -48,7 +51,9 @@ def process(item):
     group_col = "dataset_name" if corpus == "latamgpt" else "url"
     parts = []
     n = 0
-    for batch in pq.ParquetFile(path).iter_batches(batch_size=BATCH_SIZE, columns=["id", "text", group_col]):
+    for batch in pq.ParquetFile(path).iter_batches(
+        batch_size=BATCH_SIZE, columns=["id", "text", group_col]
+    ):
         ids = batch.column("id").to_pylist()
         texts = batch.column("text").to_pylist()
         groups = batch.column(group_col).to_pylist()

@@ -10,6 +10,9 @@ data = [
     "huggingface-hub>=2.7.0",
     "pyarrow>=26.0.1",
 ]
+dev = [
+    "ruff>=0.17.8",
+]
 notebooks = [
     "jupyterlab>=4.7.0",
     "tiktoken>=0.14.0",
@@ -18,5 +21,15 @@ tokenizer = [
     "tokenizers>=0.22,<1.0",
 ]
 train = [
+    "kernels>=0.19.3",
     "torch>=2.16.0",
 ]
+
+[tool.ruff]
+line-length = 100
+# optim.py is a verbatim copy of nanochat: keep it diffable against upstream
+extend-exclude = ["*.ipynb", "src/model/optim.py"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
