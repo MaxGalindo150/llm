@@ -15,11 +15,14 @@ VE_GATE_CHANNELS = 12
 
 @dataclass
 class ModelConfig:
+    """The defaults are nanochat's d12 (see from_depth)."""
+
     d_model: int = 768
     vocab_size: int = 49152
-    n_heads: int = 12
+    n_heads: int = 6
     n_layers: int = 12
-    n_kv_heads: int = 3
+    # equal to n_heads means no GQA (as nanochat); a divisor of n_heads gives grouped-query attention
+    n_kv_heads: int = 6
     max_seq_len: int = 2048
     rope_theta: float = 100000.0
     # MLP: "relu2" (nanochat) with d_ff = 4 * d_model, or "swiglu" with d_ff = 8/3 * d_model
@@ -30,6 +33,23 @@ class ModelConfig:
     # L = long (full context), S = short (quarter of the context).
     # Examples: "L" = all full context, "SL" = alternating, "SSL" = two short then one long.
     window_pattern: str = "SSSL"
+
+    @classmethod
+    def from_depth(
+        cls, depth: int, aspect_ratio: int = 64, head_dim: int = 128, **kwargs
+    ) -> "ModelConfig":
+        """nanochat's single dial: the depth fixes the width, the heads and the MLP size."""
+        base_dim = depth * aspect_ratio
+        d_model = ((base_dim + head_dim - 1) // head_dim) * head_dim  # up to a multiple of head_dim
+        n_heads = d_model // head_dim
+        return cls(
+            d_model=d_model,
+            n_heads=n_heads,
+            n_kv_heads=n_heads,
+            n_layers=depth,
+            d_ff=4 * d_model,
+            **kwargs,
+        )
 
     def __post_init__(self):
         assert (self.d_model % self.n_heads) == 0, (
