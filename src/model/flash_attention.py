@@ -135,6 +135,7 @@ def flash_attn_func(q, k, v, causal=False, window_size=(-1, -1)):
         Output tensor of shape (B, T, H, D)
     """
     if USE_FA3:
+        assert _fa3 is not None
         return _fa3.flash_attn_func(q, k, v, causal=causal, window_size=window_size)
 
     # SDPA fallback: transpose (B, T, H, D) -> (B, H, T, D)
@@ -166,6 +167,7 @@ def flash_attn_with_kvcache(
         Output tensor of shape (B, T_new, H, D)
     """
     if USE_FA3:
+        assert _fa3 is not None
         return _fa3.flash_attn_with_kvcache(
             q,
             k_cache,
@@ -179,6 +181,7 @@ def flash_attn_with_kvcache(
 
     # SDPA fallback: manually manage KV cache
     T_new = q.shape[1]
+    assert cache_seqlens is not None, "The SDPA fallback needs cache_seqlens."
     pos = cache_seqlens[0].item()  # assume uniform position across batch
 
     # Insert new k, v into cache (in-place, matching FA3 behavior)
