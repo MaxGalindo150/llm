@@ -33,3 +33,15 @@ def _detect_compute_dtype():
 
 
 COMPUTE_DTYPE, COMPUTE_DTYPE_REASON = _detect_compute_dtype()
+
+
+def get_dist_info():
+    """(is_ddp, rank, local_rank, world_size), from the variables that torchrun sets."""
+    if all(k in os.environ for k in ("RANK", "LOCAL_RANK", "WORLD_SIZE")):
+        return (
+            True,
+            int(os.environ["RANK"]),
+            int(os.environ["LOCAL_RANK"]),
+            int(os.environ["WORLD_SIZE"]),
+        )
+    return False, 0, 0, 1
