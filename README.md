@@ -1,25 +1,28 @@
 # llm
 
-**Un LLM de código abierto para español, con el de México como primer objetivo.**
+**Un LLM de código abierto para español latinoamericano, con énfasis en el de México.**
 
-Empezamos con un modelo de unos 125M de parámetros para validar todo el camino (datos, tokenizador, modelo, entrenamiento y evaluación) y después escalaremos a unos 1B. El código de entrenamiento se escribirá en C y CUDA, y el tokenizador en Rust cuando su diseño esté congelado.
+La idea es tener **todo lo que tiene [nanochat](https://github.com/karpathy/nanochat) pero con el español como protagonista**: tokenizador, preentrenamiento, ajuste a chat, evaluación e inferencia, con datos y evaluaciones en español. Seguimos su receta (arquitectura, optimizador Muon y flujo de entrenamiento; MIT, ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) y cambiamos lo que depende del idioma. Empezamos con un modelo de unos 125M de parámetros de escala para validar todo el camino y después escalaremos a unos 1B. El código de entrenamiento se portará a C y CUDA, y el tokenizador a Rust cuando su diseño esté congelado.
 
 Todo (código, pruebas, decisiones y procedencia de los datos) se documenta aquí, y también hay un [tutorial en español, desde cero](learn/) para quien quiera entender cómo se construye un LLM.
 
-> **Estado:** trabajo inicial. El pipeline de datos y el tokenizador v1 están terminados como prototipo. Ahora estamos en el modelo de referencia en PyTorch.
+> **Estado:** trabajo inicial. Están hechos el tokenizador v1, el modelo de referencia en PyTorch con su optimizador y el corpus de preentrenamiento (12 GB de texto), que se está tokenizando. Sigue el bucle de entrenamiento.
 
 ## Hoja de ruta
 
 | Hito | Qué | Estado |
 |---|---|---|
-| Datos | Descarga, filtros y conjunto de evaluación | Hecho (prototipo) |
+| Datos | Descarga, filtros y conjunto de evaluación | Hecho |
 | Tokenizador | BPE a nivel de bytes, 49,152 tokens | Hecho (v1) |
-| M0 | Configuración del modelo de ~125M de parámetros | En curso |
-| M1 | Modelo de referencia en PyTorch | En curso |
-| M2 | Datos tokenizados en shards `uint16` | Pendiente |
-| M3 | Bucle de entrenamiento y benchmark en una RTX 4060 | Pendiente |
-| M4 | Evaluación: pérdida de validación y bits por byte | Pendiente |
-| M5 | Port a C y CUDA, kernel por kernel, contra PyTorch | Pendiente |
+| M0 | Diseño del modelo (d12, 122.7M parámetros de escala) | Hecho |
+| M1 | Modelo en PyTorch con Muon, FlashAttention 3 y estimadores de FLOPs | Hecho |
+| M2 | Corpus de preentrenamiento y shards `uint16` | En curso (texto construido, tokenizando) |
+| M3 | Bucle de entrenamiento con checkpoints y reanudación | Pendiente |
+| M4 | Evaluación: bits por byte por fuente y tareas en español | Pendiente |
+| M5 | Inferencia: KV cache, muestreo y chat por línea de comandos | Pendiente |
+| M6 | Ajuste a chat (SFT) y su evaluación, con datos en español | Pendiente |
+| M7 | Aprendizaje por refuerzo y herramienta de Python | Pendiente |
+| M8 | Port a C y CUDA, kernel por kernel, contra PyTorch | Pendiente |
 
 ## Aprende cómo se construye un LLM
 
@@ -30,9 +33,17 @@ La carpeta [`learn/`](learn/) es un tutorial paso a paso, en español y sin requ
 | 1. [Tokenización](learn/01_tokenizacion/): de texto a números | En preparación |
 | 2 a 6. Datos, modelo, entrenamiento, evaluación y C/CUDA | Pendiente |
 
+## El modelo
+
+Transformer de solo decodificador que sigue el d12 de nanochat: 12 capas, `d_model` de 768, 6 cabezas de 128, MLP `relu²`, contexto de 2048, ventanas de atención `SSSL` y value embeddings. Tiene **122.7M parámetros de escala** (386.9M en total, contando las tablas de consulta) y se entrena con Muon. Las decisiones, las desviaciones frente a nanochat, las mediciones y las predicciones previas al entrenamiento están en [docs/model_design.md](docs/model_design.md).
+
+## Los datos
+
+Español latinoamericano, con México como núcleo para la evaluación y el ajuste, y algo de inglés. El corpus de preentrenamiento (12 GB de texto) sale de FineWeb-2, FineWeb2-HQ y LatamGPT, con filtros de calidad, idioma, codificación y duplicados, y se reparte en cubos de dialecto (México, general, España, voseo e informal). El diseño y las mediciones están en [docs/corpus_design.md](docs/corpus_design.md), y las fuentes con sus licencias, en [DATA.md](DATA.md).
+
 ## El tokenizador
 
-BPE a nivel de bytes con 49,152 tokens, pensado para el español de México:
+BPE a nivel de bytes con 49,152 tokens, pensado para el español latinoamericano:
 
 - Los números se parten en grupos de 3 dígitos, y cada grupo de 1 a 3 dígitos es un solo token.
 - 200 emojis de chat son un solo token.
@@ -45,7 +56,7 @@ BPE a nivel de bytes con 49,152 tokens, pensado para el español de México:
 | Chat informal | 1.417 | 1.394 |
 | Emoji (16 comunes) | **1.00** | 1.81 |
 
-Las cifras de web vienen de las mismas fuentes que el entrenamiento; el chat informal se usó solo para medir. Los detalles y las advertencias están en [src/tokenizer/README.md](src/tokenizer/README.md), y cada experimento, en [docs/tokenizer_experiments.md](docs/tokenizer_experiments.md).
+Las cifras de web vienen de las mismas fuentes que el entrenamiento; el chat informal se usó solo para medir. En español de 20 países latinoamericanos usa entre un 8% y un 11% menos tokens que `o200k_base`, con una variación de ±2% entre países. Los detalles y las advertencias están en [src/tokenizer/README.md](src/tokenizer/README.md), y cada experimento, en [docs/tokenizer_experiments.md](docs/tokenizer_experiments.md).
 
 ```
 python src/tokenizer/check_tokenizer.py artifacts/tokenizer/v1/tokenizer.json
@@ -62,8 +73,9 @@ python src/tokenizer/check_tokenizer.py artifacts/tokenizer/v1/tokenizer.json
 
 ```
 src/
-  data/        descarga, conjunto de evaluación, características por documento y corpus del tokenizador
+  data/        descarga, conjunto de evaluación, características por documento, corpus y shards de preentrenamiento
   tokenizer/   entrenamiento, tokens forzados, evaluación y comprobaciones, con su propio README
+  model/       modelo de referencia en PyTorch, optimizador Muon y atención con FlashAttention 3
 artifacts/     artefactos pequeños y versionados (tokenizer/v1/tokenizer.json); los grandes van a Hugging Face
 docs/          cómo se construye el corpus, las mediciones del tokenizador y el diseño del modelo
 experiments/   plantilla para registrar experimentos
@@ -72,7 +84,7 @@ notebooks/     exploración de los datos, los dialectos, el idioma y las tildes
 DATA.md        corpus, revisiones fijadas, archivos y licencias
 ```
 
-El código del modelo (referencia en PyTorch, C y CUDA) y el de entrenamiento vivirán en `src/model/` y `src/training/`.
+El bucle de entrenamiento vivirá en `src/training/`, y la versión en C y CUDA, junto al modelo de referencia.
 
 ## Instalación
 
