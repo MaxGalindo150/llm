@@ -38,7 +38,7 @@ def shard_paths(data_dir, split):
     return [Path(data_dir) / shard["file"] for shard in manifest["train"]["shards"]]
 
 
-def load_token_bytes(data_dir, device="cpu"):
+def load_token_bytes(data_dir, device: str | torch.device = "cpu"):
     """The bytes of every token id, 0 for the special ones (what evaluate_bpb needs)."""
     return torch.from_numpy(np.load(Path(data_dir) / "token_bytes.npy")).to(device)
 
