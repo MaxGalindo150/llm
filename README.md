@@ -65,7 +65,7 @@ src/
   data/        descarga, conjunto de evaluación, características por documento y corpus del tokenizador
   tokenizer/   entrenamiento, tokens forzados, evaluación y comprobaciones, con su propio README
 artifacts/     artefactos pequeños y versionados (tokenizer/v1/tokenizer.json); los grandes van a Hugging Face
-docs/          cómo se construye el corpus y todas las mediciones del tokenizador
+docs/          cómo se construye el corpus, las mediciones del tokenizador y el diseño del modelo
 experiments/   plantilla para registrar experimentos
 learn/         tutorial en español, desde cero, de lo que hacemos en este repositorio
 notebooks/     exploración de los datos, los dialectos, el idioma y las tildes
