@@ -195,6 +195,17 @@ def assign_buckets(df):
     )
 
 
+def parse_mix(text):
+    """`mexico=0.2,general=0.64,...` -> dict. The shares of the buckets must add up to 1."""
+    mix = {}
+    for part in text.split(","):
+        name, value = part.split("=")
+        mix[name.strip()] = float(value)
+    assert set(mix) == set(BASE_MIX), f"the buckets must be exactly {sorted(BASE_MIX)}"
+    assert abs(sum(mix.values()) - 1) < 1e-6, f"the shares add up to {sum(mix.values())}, not 1"
+    return mix
+
+
 def select(args, report):
     df = load_features(DATA_DIR / args.features)
     report["candidates_before_filters"] = len(df)
@@ -221,7 +232,7 @@ def select(args, report):
     report["after_dedup"] = len(df)
 
     df["bucket"] = assign_buckets(df)
-    mix = dict(BASE_MIX)
+    mix = dict(args.mix or BASE_MIX)
     if args.informal_share > 0:
         inf = pd.concat(
             [
@@ -324,7 +335,7 @@ def extract_file(task):
 
 
 def extract_english(args, out_dir):
-    total = args.total_gb * 1e9 * BASE_MIX["english"]
+    total = args.total_gb * 1e9 * (args.mix or BASE_MIX)["english"]
     table = pq.read_table(ENGLISH_PATH, columns=["id", "text", "language_score"]).to_pandas()
     table = table[
         (table["language_score"] >= EN_MIN_SCORE) & (table["text"].str.len() >= MIN_CHARS)
@@ -363,6 +374,12 @@ def main():
         type=float,
         default=0.0,
         help="share of bytes for the informal Mexican bucket (taken from general)",
+    )
+    parser.add_argument(
+        "--mix",
+        type=parse_mix,
+        default=None,
+        help="byte shares per bucket, e.g. mexico=0.2,general=0.64,spain=0.05,voseo=0.03,english=0.08",
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
