@@ -10,7 +10,9 @@ Repositorio: https://github.com/karpathy/nanochat
 |---|---|
 | `src/model/optim.py` | copia; solo cambia la ruta de un import |
 | `src/model/flash_attention.py` | copia con cambios (versión del kernel, aviso en lugar de silencio, imports) |
-| `src/model/common.py` | adaptado (la variable de entorno se llama `CUSTOM_DTYPE`) |
+| `src/model/common.py` | adaptado (la variable de entorno se llama `CUSTOM_DTYPE`; `get_dist_info` es de `nanochat/common.py`) |
+| `src/training/loss_eval.py` | copia; solo cambia el nombre del token especial en el docstring |
+| `src/training/dataloader.py` | adaptado de `nanochat/dataloader.py`: mismo empaquetado por mejor ajuste, sobre shards ya tokenizados |
 | `src/model/model.py` | arquitectura propia con piezas tomadas de `nanochat/gpt.py` (RoPE, compuertas de value embeddings, smear, backout, inicialización, agrupación del optimizador) |
 
 El `optim.py` de nanochat, a su vez, está adaptado de modded-nanoGPT (https://github.com/KellerJordan/modded-nanogpt); consulta la licencia de ese repositorio.
