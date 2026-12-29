@@ -30,7 +30,6 @@ def _load_flash_attention_3():
     if not torch.cuda.is_available():
         return None
     try:
-        major, _ = torch.cuda.get_device_capability()
         # FA3 kernels are currently compiled for Hopper (sm90), Ada (sm89) and Ampere (sm80/sm86)
         # Blackwell (sm100) needs SDPA fallback until FA3 is recompiled or FA4 is released
         import os
@@ -38,17 +37,12 @@ def _load_flash_attention_3():
         os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
         from kernels import get_kernel, has_kernel
 
-        # The varunneal kernel obtains better results for H100/Hopper
-        if major == 9:
-            hf_kernel = "varunneal/flash-attention-3"
-            return get_kernel(hf_kernel).flash_attn_interface
-        else:
-            hf_kernel = "kernels-community/flash-attn3"
-            # kernels >= 0.15 requires an explicit kernel version
-            if has_kernel(hf_kernel, version=1):
-                return get_kernel(hf_kernel, version=1).flash_attn_interface
-            else:
-                return None
+        # nanochat uses the varunneal kernel on Hopper, but that repo has no version and kernels
+        # >= 0.15 requires one. The community kernel, which is built for sm90 too, is used for all.
+        hf_kernel = "kernels-community/flash-attn3"
+        if has_kernel(hf_kernel, version=1):
+            return get_kernel(hf_kernel, version=1).flash_attn_interface
+        return None
 
     except Exception as e:  # noqa: BLE001 (any failure must fall back to SDPA, but never silently)
         warnings.warn(
