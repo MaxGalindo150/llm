@@ -94,8 +94,9 @@ _PEAK_FLOPS_TABLE = (
     (["l40s"], 362e12),
     (["4090"], 165.2e12),
     (["3090"], 71e12),
-    # not in nanochat: the bf16 matmul throughput measured on this project's GPU, not a datasheet
-    (["4060"], 32e12),
+    # not in nanochat: the sustained bf16 matmul throughput measured on this GPU (30.7 to 31.0
+    # TFLOPs for 2048 to 8192 square matrices), which also matches the 4090 scaled by SMs
+    (["4060"], 31e12),
 )
 
 
