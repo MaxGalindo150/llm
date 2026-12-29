@@ -45,11 +45,11 @@ runs = modal.Volume.from_name("llm-runs", create_if_missing=True, version=2)
     timeout=int(TIMEOUT_HOURS * 3600),
     volumes={"/data": data.with_mount_options(read_only=True), "/runs": runs},
 )
-def train(train_args: list[str]):
+def train(n_gpus: int, train_args: list[str]):
     command = [
         "torchrun",
         "--standalone",
-        f"--nproc_per_node={N_GPUS}",
+        f"--nproc_per_node={n_gpus}",
         "-m",
         "src.training.train",
         "--dataset",
@@ -67,4 +67,5 @@ def train(train_args: list[str]):
 
 @app.local_entrypoint()
 def main(train_args: str = ""):
-    train.remote(shlex.split(train_args))
+    # N_GPUS comes from the environment of the launching machine: the container does not have it
+    train.remote(N_GPUS, shlex.split(train_args))
