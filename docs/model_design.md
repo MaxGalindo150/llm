@@ -118,12 +118,33 @@ Con más tokens, por la misma ley: ~1.12 bpb con 3B y ~1.03 con 10B.
 
 ## Resultados
 
-Pendiente (se llenará después del primer entrenamiento).
+Primer entrenamiento: 1 H100 80 GB en Modal, `python -m src.training.train` con los valores por defecto (d12, lote de 524,288 tokens, `B=32`, `T=2048`), 2,808 pasos y 1.47B tokens sobre `pretrain_latam_v0`, 2026-12-29. Duración del entrenamiento: 49.3 min, a ~499,000 tok/s y 42% de MFU (pico de 989 TFLOPS), con 31.7 GiB de memoria. El costo es de unos $3.5 por la tarifa de la H100, estimado y no leído de la factura.
+
+| Predicción | Predicho | Medido | Veredicto |
+|---|---|---|---|
+| Velocidad en la 4060, compilado, datos reales | 10,500 tok/s (9,000 a 11,000) | **21,850 tok/s** | refutada, el doble |
+| MFU en la 4060 | ~27% (22 a 30) | ~57% (con 32 TFLOPS de pico; 59% con los 31 medidos después) | refutada |
+| Pico de memoria, `B=1, T=2048` | 4.5 GiB (4.2 a 5.0) | 4.72 GiB | dentro del intervalo |
+| Tiempo para 1.47B tokens en la 4060 | ~39 h (37 a 46) | no se corrió en la 4060; la velocidad medida da ~19 h | refutada por extrapolación |
+| bpb de validación tras 1.47B tokens | ~1.2 (1.05 a 1.35) | **0.824** | refutada, fuera del intervalo |
+| Pérdida por token tras 1.47B tokens | ~4.0 nats (3.6 a 4.6) | 2.99 nats (pérdida de entrenamiento suavizada, paso 2807) | refutada |
+| Comportamiento | español gramatical en frases cortas, deriva de tema, datos inventados, no sigue instrucciones, mejora visible durante el entrenamiento | ver abajo | acertada |
+
+La medida de 21,850 tok/s en la 4060 es de una corrida de 20 pasos con el lote completo, sin recompilaciones. No sé por qué la medición anterior (10,575 tok/s) salió la mitad.
+
+**Curva de bpb de validación** (2.1M tokens de la validación, paso: bpb): 0: 3.124, 250: 1.075, 500: 0.988, 1000: 0.932, 1500: 0.891, 2000: 0.859, 2500: 0.838, 2808: **0.824**. Con la validación completa (3.86M tokens) en la 4060 y el archivo descargado: 0.832.
+
+**Muestras.** Entre el paso 2000 y el 2808 mejoran: "mañana será viernes" pasa a "sábado" y "lo opuesto de caliente es caliente" a "frío". Al final escribe español fluido ("La capital de México es una de las ciudades más importantes del país…"), pero repite bucles ("el día de hoy, el día de hoy…"), se equivoca en datos (lista Urano dos veces entre los planetas) y no sabe aritmética (`x es 13 = 13 = 13…`). No hay muestras del 25% del entrenamiento, así que la comparación con el 100% no está completa.
+
+**Cómo leer el bpb de 0.824.** Quedó muy por debajo del intervalo predicho, y ya iba por debajo de 1.2 al 20% del entrenamiento. La predicción salía de coeficientes de Chinchilla recordados de memoria, ajustados con inglés y otro tokenizador, y pudo ser pesimista. Pero la validación sale de la misma distribución que el entrenamiento (sin duplicados exactos por hash) y el 98% del corpus no tiene filtro de calidad, así que documentos casi duplicados o texto repetido pueden volver optimista la cifra. La pérdida de entrenamiento (2.99 nats, ~0.87 bpb con los ~4.97 bytes por token de la validación) no es menor que la de validación, sino al revés: la validación da 0.824, un 5% por debajo. Eso puede ser solo que la pérdida de entrenamiento es un promedio móvil que va por detrás del modelo final, pero tampoco permite descartar que la validación sea más fácil que el entrenamiento. **Hasta medir el bpb en un conjunto fuera de distribución (Wikipedia en español, un conjunto informal mexicano) no hay que usar 0.824 para comparar con otros modelos.**
+
+**Pruebas del camino de varias GPU** (Modal, 20 pasos): con 1 H100, ~503,000 tok/s y 42.5% de MFU. Con 2 GPU (H200, asignada por Modal al mismo precio), ~1.07M tok/s y 45% de MFU; NCCL y el optimizador distribuido funcionan y se guarda un archivo de optimizador por rank. No se probaron más de 2 GPU ni reanudar un checkpoint de varias GPU.
 
 ## Pendiente y sin verificar
 
-- El camino de varias GPU del optimizador (no hay una segunda GPU disponible).
-- Los hiperparámetros de Muon y su escalado con el tamaño de lote (bucle de entrenamiento).
+- El bpb en conjuntos fuera de distribución (Wikipedia en español, informal mexicano) y la comprobación de documentos casi duplicados entre entrenamiento y validación.
+- Evaluaciones de tareas en español (XStoryCloze-es y siguientes).
+- Más de 2 GPU, y reanudar un checkpoint entrenado con varias GPU. La reanudación de una sola GPU no reproduce la trayectoria exacta: el estado del cargador es aproximado, como en nanochat.
+- Los hiperparámetros de Muon y su escalado con el tamaño de lote se usaron tal cual los de nanochat, sin ajustarlos para este corpus.
 - La ruta de KV cache (hoy lanza `NotImplementedError`).
-- La rama de FA3 para H100 (`varunneal/flash-attention-3`) no pasa `version=` y fallaría con `kernels >= 0.15`.
 - Pyright: quedan 15 errores en `optim.py` (copia de nanochat) y en un script de datos.
